@@ -73,6 +73,7 @@
     <ul>
       <li><button type="button" data-vista="reportes" aria-current="page">Reportes <span class="cuenta" id="cuenta-reportes"></span></button></li>
       <li><button type="button" data-vista="negocios">Negocios <span class="cuenta" id="cuenta-negocios"></span></button></li>
+      <li><button type="button" data-vista="canales">Canales <span class="cuenta" id="cuenta-canales"></span></button></li>
       <li><button type="button" data-vista="emergencia">Modo emergencia <span class="cuenta cuenta-roja" id="cuenta-emergencia" hidden>Activo</span></button></li>
       <li><a href="./" target="_blank" rel="noopener">Ver la página</a></li>
       <li><button type="button" id="salir">Cerrar sesión</button></li>
@@ -99,6 +100,13 @@
       <p>Antes de aprobar, llama o escribe para confirmar que el negocio es real.</p>
       <div class="pastillas" role="group" aria-label="Qué negocios ver" id="pestanas-negocios"></div>
       <ul class="negocios" id="lista-negocios"></ul>
+    </section>
+
+    <section id="vista-canales" aria-labelledby="titulo-canales" hidden>
+      <h1 id="titulo-canales">Canales</h1>
+      <p>Los dibujan los vecinos. Antes de aprobar uno, ábrelo en el mapa y confirma con alguien del barrio que el agua pasa por ahí.</p>
+      <div class="pastillas" role="group" aria-label="Qué canales ver" id="pestanas-canales"></div>
+      <ul class="negocios" id="lista-canales"></ul>
     </section>
 
     <section id="vista-emergencia" aria-labelledby="titulo-emergencia" hidden>

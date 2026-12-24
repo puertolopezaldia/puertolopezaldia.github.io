@@ -6,7 +6,7 @@ import base from "./playwright.config.mjs";
 const celular = { viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 };
 export default {
   ...base,
-  testMatch: /(fase-[abdfg]|escena)\.spec\.mjs/,
+  testMatch: /(fase-[abdfg]|escena|canales)\.spec\.mjs/,
   projects: [
     { name: "iphone", use: { ...celular, browserName: "webkit", isMobile: true } },
     { name: "firefox", use: { ...celular, browserName: "firefox" } }

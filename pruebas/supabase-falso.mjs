@@ -58,7 +58,7 @@ export async function crearSupabase() {
 
     // Deja todo vacío para la siguiente prueba
     async limpiar() {
-      await bd.exec("truncate public.reportes, public.votos, public.negocios, public.push_suscripciones, public.estado_alertas restart identity cascade; delete from storage.objects; update public.emergencia set activa = false, titulo = '', mensaje = '';");
+      await bd.exec("truncate public.reportes, public.votos, public.negocios, public.cauces, public.push_suscripciones, public.estado_alertas restart identity cascade; delete from storage.objects; update public.emergencia set activa = false, titulo = '', mensaje = '';");
       s.fotos.clear(); s.pedidos.length = 0; s.correos.length = 0; s.fallar = null; s.desfase = 0; s.cortado = false; s.cortarSi = null; s.perderRespuesta = null;
       s.tokens = new Map([["token-moderadora", MODERADORA], ["token-vecino", VECINO]]);
     },

@@ -77,7 +77,7 @@ Supabase guarda los reportes, los votos, los negocios y las fotos.
 5. En el menú de la izquierda, toca **SQL Editor**.
 6. En otra pestaña, abre en GitHub el archivo `supabase.sql` y cópialo completo: botón **Copy raw file**, el de las dos hojas.
 7. Pégalo en Supabase y toca **Run**. Debe decir que terminó bien (**Success**). Si te pide confirmar porque el archivo borra reglas, acepta: solo reemplaza las reglas de esta página, no borra datos.
-8. Comprueba: en **Table Editor** deben salir 7 tablas (`emergencia`, `estado_alertas`, `moderadores`, `negocios`, `push_suscripciones`, `reportes` y `votos`), y en **Storage**, la carpeta `fotos`.
+8. Comprueba: en **Table Editor** deben salir 8 tablas (`cauces`, `emergencia`, `estado_alertas`, `moderadores`, `negocios`, `push_suscripciones`, `reportes` y `votos`), y en **Storage**, la carpeta `fotos`.
 9. Toca **Authentication** > **URL Configuration** y pon tus direcciones:
 
 | Casilla | Qué escribir | Ejemplo |
@@ -177,7 +177,7 @@ Sirve para quienes no pueden recibir las alertas de la página.
 
 ## 6. Agregarse como moderador
 
-Los moderadores cierran reportes, aprueban negocios y activan el modo emergencia. No hay contraseñas: se entra con un enlace que llega al correo.
+Los moderadores cierran reportes, aprueban negocios y canales, y activan el modo emergencia. No hay contraseñas: se entra con un enlace que llega al correo.
 
 1. Abre TU-DIRECCIÓN`moderar.html` y escribe tu correo. **La primera vez usa el mismo correo de tu cuenta de Supabase** (si entraste con GitHub, el de GitHub): es el único al que Supabase puede escribirle por ahora.
 2. Abre el enlace que te llega, en ese mismo aparato.
@@ -206,6 +206,17 @@ El correo gratis de Supabase solo escribe a las personas de tu organización de 
 
 4. Guarda. Ahora salen hasta 30 correos por hora, a cualquier dirección.
 5. Cada persona repite los pasos 1 a 5 de arriba con su propio correo.
+
+### Los canales que dibujan los vecinos
+
+En la página, debajo del mapa, está el botón **Dibújalo en el mapa**. Sirve para los canales y las quebradas que OpenStreetMap no tiene: se toca el mapa por donde pasa el agua, punto por punto, se elige qué es y se envía. Nadie más lo ve todavía.
+
+1. En el panel, abre **Canales**. Ahí están los que faltan por aprobar.
+2. Toca **Ver en el mapa**: el dibujo sale en color coral.
+3. Confirma con alguien del barrio que el agua pasa por ahí. Un canal mal puesto confunde a la gente en una emergencia.
+4. Toca **Aprobar** y lo verán todos. O **Rechazar**, y no se publica.
+
+Si después resulta que estaba mal, en **Publicados** está **Quitar del mapa**.
 
 ### Cuando el equipo esté completo
 
@@ -393,7 +404,7 @@ Un mensaje para copiar:
 
 ### Cada día, 5 minutos
 
-1. En el panel, revisa los reportes nuevos y los negocios por aprobar.
+1. En el panel, revisa los reportes nuevos, y los negocios y los canales por aprobar.
 2. Mira que «Alertas automáticas» diga que la última revisión fue hace poco.
 3. Confirma los cortes y la farmacia de turno, y actualiza `datos.json`.
 
@@ -409,7 +420,7 @@ El proyecto sale **sin** estos datos a propósito. Un dato equivocado en una eme
 - [ ] **Umbrales** del mar y de la lluvia (paso 9).
 - [ ] **Quién puede activar el modo emergencia**, y con qué aviso oficial.
 - [ ] **Turnos de farmacia y cortes:** quién los entrega y cada cuánto.
-- [ ] **Ríos y quebradas del mapa:** vienen de OpenStreetMap y pueden faltar algunas. Revísalas con gente de cada sector.
+- [ ] **Ríos y quebradas del mapa:** vienen de OpenStreetMap y pueden faltar algunas. Revísalas con gente de cada sector. Las que falten se [dibujan en la misma página](#los-canales-que-dibujan-los-vecinos).
 
 La página **no reemplaza** los avisos de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.
 
@@ -422,6 +433,7 @@ La página **no reemplaza** los avisos de INAMHI, INOCAR, la Secretaría de Gest
 | La dirección da error 404 | Espera 5 minutos. Revisa **Settings** > **Pages** (paso 1) y que el proyecto sea público |
 | Cambié un archivo y no se ve | Espera 2 minutos y recarga. En **Actions**, el último «pages build and deployment» debe estar en verde |
 | Sigue el aviso amarillo de demostración | Falta `SUPABASE_URL` o `SUPABASE_CLAVE` en `js/config.js` (paso 3) |
+| Dice «No pudimos cargar los que dibujaron los vecinos», o no se puede enviar un dibujo | Falta la tabla `cauces`: ejecuta otra vez `supabase.sql` (paso 2). No borra nada |
 | Los reportes no cargan | Ejecuta otra vez `supabase.sql` (paso 2). Revisa que Supabase no esté en pausa |
 | «El archivo datos.json tiene un error de escritura» | Falta o sobra una coma o unas comillas en lo último que cambiaste. En **History** puedes ver la versión anterior |
 | No llega el enlace al correo | Mira en correo no deseado. Son 2 por hora hasta que configures [los correos](#correos-para-los-moderadores) |
@@ -488,8 +500,9 @@ Reglas que hay que cuidar:
 - **Para animar algo** cambia solo `transform` y `opacity`: lo demás obliga al celular a redibujar todo y gasta batería. Ponlo dentro de `prefers-reduced-motion: no-preference`, para respetar a quien pidió menos movimiento.
 - **El mar de la portada nunca es necesario.** Si el celular no puede con él, queda uno sencillo. Ningún dato debe verse solo ahí.
 - **Los cinco pasos para reportar** están en `index.html` y su orden en `js/app.js`, parte 9. Una sola pregunta por pantalla.
+- **Dibujar un canal** está en `js/app.js`, parte 10. Usa el mismo mapa y la misma ventana que los reportes.
 - **Si la página habla con un sitio nuevo**, agrégalo en la etiqueta `Content-Security-Policy` de `index.html`.
-- **La zona permitida** para reportar está en dos lugares: `ZONA` en `js/config.js` y la tabla `reportes` en `supabase.sql`. Deben coincidir.
+- **La zona permitida** para reportar está en dos archivos: `ZONA` en `js/config.js`, y la tabla `reportes` y la función `linea_valida` en `supabase.sql`. Deben coincidir.
 - **Los tres consejos para pescadores** están en `js/niveles.js` y en `landing.html`.
 
 ## Créditos

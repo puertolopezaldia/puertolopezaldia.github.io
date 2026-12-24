@@ -67,6 +67,35 @@ create table if not exists public.negocios (
   estado    text not null default 'pendiente' check (estado in ('pendiente', 'aprobado', 'rechazado'))
 );
 
+-- ¿Es una línea bien hecha? De 2 a 100 puntos [latitud, longitud], todos dentro de la zona.
+create or replace function public.linea_valida(linea jsonb)
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case
+    when jsonb_typeof(linea) is distinct from 'array' then false
+    when jsonb_array_length(linea) not between 2 and 100 or char_length(linea::text) > 5000 then false
+    else (
+      select bool_and(case
+        when jsonb_typeof(p) is distinct from 'array' then false
+        when jsonb_array_length(p) <> 2 or jsonb_typeof(p -> 0) <> 'number' or jsonb_typeof(p -> 1) <> 'number' then false
+        else (p ->> 0)::numeric between -1.75 and -1.38 and (p ->> 1)::numeric between -80.92 and -80.62
+      end)
+      from jsonb_array_elements(linea) as puntos (p))
+  end;
+$$;
+
+-- Canales, quebradas y ríos que dibujan los vecinos, porque faltan en OpenStreetMap.
+-- Salen en el mapa solo cuando un moderador los aprueba.
+create table if not exists public.cauces (
+  id     uuid primary key default gen_random_uuid(),
+  creado timestamptz not null default now(),
+  tipo   text not null check (tipo in ('Canal', 'Quebrada', 'Río')),
+  nombre text check (char_length(btrim(nombre)) between 2 and 80),
+  puntos jsonb not null check (public.linea_valida(puntos)),
+  estado text not null default 'pendiente' check (estado in ('pendiente', 'aprobado', 'rechazado'))
+);
+
 -- Modo emergencia: una sola fila
 create table if not exists public.emergencia (
   id          smallint primary key default 1 check (id = 1),
@@ -150,8 +179,10 @@ end;
 $$;
 
 revoke all on function public.es_moderador(), public.total_suscripciones(),
-  public.limite_por_minuto(), public.marcar_actualizado() from public, anon, authenticated;
+  public.limite_por_minuto(), public.marcar_actualizado(), public.linea_valida(jsonb) from public, anon, authenticated;
 grant execute on function public.es_moderador(), public.total_suscripciones() to authenticated;
+-- Quien envía un dibujo necesita que la base lo pueda revisar
+grant execute on function public.linea_valida(jsonb) to anon, authenticated, service_role;
 
 
 -- ---------- 3. TRIGGERS ----------
@@ -163,6 +194,10 @@ create trigger limite_reportes before insert on public.reportes
 
 drop trigger if exists limite_negocios on public.negocios;
 create trigger limite_negocios before insert on public.negocios
+  for each row execute function public.limite_por_minuto(10);
+
+drop trigger if exists limite_cauces on public.cauces;
+create trigger limite_cauces before insert on public.cauces
   for each row execute function public.limite_por_minuto(10);
 
 drop trigger if exists limite_votos on public.votos;
@@ -182,11 +217,11 @@ create trigger emergencia_actualizado before update on public.emergencia
 -- Primero se quita todo y después se da solo lo necesario.
 -- Desde 2026 Supabase ya no da permisos automáticos: sin estas líneas nada funciona.
 
-revoke all on public.moderadores, public.reportes, public.votos, public.negocios,
+revoke all on public.moderadores, public.reportes, public.votos, public.negocios, public.cauces,
   public.emergencia, public.push_suscripciones, public.estado_alertas from anon, authenticated;
 
 grant usage on schema public to anon, authenticated, service_role;
-grant select, insert, update, delete on public.moderadores, public.reportes, public.votos, public.negocios,
+grant select, insert, update, delete on public.moderadores, public.reportes, public.votos, public.negocios, public.cauces,
   public.emergencia, public.push_suscripciones, public.estado_alertas to service_role;
 
 -- Reportes: cualquiera envía; nadie de afuera puede tocar estado, falso ni la fecha
@@ -202,6 +237,11 @@ grant select (id, nombre, categoria, telefono, detalle, estado) on public.negoci
 grant select on public.negocios to authenticated;
 grant insert (nombre, categoria, telefono, detalle) on public.negocios to anon, authenticated;
 grant update (estado) on public.negocios to authenticated;
+
+grant select (id, tipo, nombre, puntos, estado) on public.cauces to anon;
+grant select on public.cauces to authenticated;
+grant insert (id, tipo, nombre, puntos) on public.cauces to anon, authenticated;
+grant update (estado) on public.cauces to authenticated;
 
 grant select on public.emergencia to anon, authenticated;
 grant update (activa, titulo, mensaje) on public.emergencia to authenticated;
@@ -219,6 +259,7 @@ alter table public.moderadores        enable row level security;
 alter table public.reportes           enable row level security;
 alter table public.votos              enable row level security;
 alter table public.negocios           enable row level security;
+alter table public.cauces             enable row level security;
 alter table public.emergencia         enable row level security;
 alter table public.push_suscripciones enable row level security;
 alter table public.estado_alertas     enable row level security;
@@ -270,6 +311,23 @@ create policy "negocios: moderadores ven todo" on public.negocios
 
 drop policy if exists "negocios: moderadores cambian" on public.negocios;
 create policy "negocios: moderadores cambian" on public.negocios
+  for update to authenticated
+  using ((select public.es_moderador())) with check ((select public.es_moderador()));
+
+drop policy if exists "cauces: ver los aprobados" on public.cauces;
+create policy "cauces: ver los aprobados" on public.cauces
+  for select to anon, authenticated using (estado = 'aprobado');
+
+drop policy if exists "cauces: dibujar" on public.cauces;
+create policy "cauces: dibujar" on public.cauces
+  for insert to anon, authenticated with check (estado = 'pendiente');
+
+drop policy if exists "cauces: moderadores ven todo" on public.cauces;
+create policy "cauces: moderadores ven todo" on public.cauces
+  for select to authenticated using ((select public.es_moderador()));
+
+drop policy if exists "cauces: moderadores cambian" on public.cauces;
+create policy "cauces: moderadores cambian" on public.cauces
   for update to authenticated
   using ((select public.es_moderador())) with check ((select public.es_moderador()));
 

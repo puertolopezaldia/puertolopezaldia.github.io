@@ -6,10 +6,10 @@ Revisión del 24 de diciembre de 2026.
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
-| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 311 | Pasan todas |
-| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, y el mar de la portada) | 113 | Pasan todas |
-| Lo mismo en Firefox (fases A, B, D, F y G, y el mar de la portada) | 114 | Pasan todas |
-| La base de datos: `supabase.sql` en un PostgreSQL de verdad | 34 | Pasan todas |
+| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 341 | Pasan todas |
+| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, el mar de la portada y los canales) | 128 | Pasan todas |
+| Lo mismo en Firefox (fases A, B, D, F y G, el mar de la portada y los canales) | 129 | Pasan todas |
+| La base de datos: `supabase.sql` en un PostgreSQL de verdad | 38 | Pasan todas |
 | El programa de alertas | 24 | Pasan todas |
 
 **Cómo funcionan.** Ninguna prueba sale a internet: las respuestas de los servicios están simuladas con datos parecidos a los reales, en `pruebas/datos/`. Una prueba falla si aparece un error en la consola o si la página pide algo a un sitio no previsto. El Supabase simulado ejecuta el `supabase.sql` de este proyecto, con todos sus candados: lo que la base no permite, falla igual que en la vida real. Las claves de `js/config.js` no se usan nunca en las pruebas: así ninguna toca la base de verdad.
@@ -28,7 +28,7 @@ Revisión del 24 de diciembre de 2026.
 |---|---|---|---|
 | Los indicadores muestran nivel y dato correctos | Sí | Con olas de 2,3 m dice «Precaución». Con 58 mm de lluvia dice «Peligro» | Comparar los niveles con lo que ven los pescadores |
 | Los gráficos de olas y lluvia tienen 72 barras y la línea de peligro | Sí | Se cuentan las barras y se mide dónde quedan la línea, los días y la hora actual | Nada: en vivo también salen 72 |
-| Los ríos se dibujan y la nota dice cuántos tramos hay | Sí | Con 5 tramos simulados, y también cuando OpenStreetMap no responde | En vivo salen 27. Revisar con los vecinos si falta alguna quebrada |
+| Los ríos se dibujan y la nota dice cuántos tramos hay | Sí | Con 5 tramos simulados, y también cuando OpenStreetMap no responde | En vivo salen 27. Revisar con los vecinos si falta alguna quebrada, y dibujarla |
 | Sin internet dice «sin conexión, datos de las HH:MM» | Sí | Se guardan datos, se corta la red y se recarga la página | Probar en una zona sin señal |
 | Sin desplazamiento horizontal a 360 px de ancho | Sí | Se mide en la página, el panel y la presentación | Verlo en un celular chico |
 
@@ -91,6 +91,18 @@ Nació de un problema real: quien abrió la página por primera vez creyó que s
 | Los números se comparan con algo conocido | Sí | La ola, con una persona de 1,65 m. La lluvia, con baldes de 20 litros en cada metro cuadrado | Que un pescador diga si el dibujo se parece |
 | En una emergencia, el aviso y el botón del 911 se ven sin bajar | Sí | Se mide en qué parte de la pantalla quedan | Nada |
 
+### Dibujar un canal que falta
+
+OpenStreetMap no tiene todos los canales ni todas las quebradas. Ahora cualquiera los dibuja en la misma página.
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Se dibuja tocando el mapa, punto por punto | Sí | Con el dedo, con la ubicación del celular, solo con el teclado y en navegadores viejos. Mientras se dibuja, los ríos y los reportes no responden al toque | **Dibujar un canal de verdad con alguien que lo conozca** |
+| Solo se publica cuando un moderador lo aprueba | Sí | Antes de aprobarlo lo ve únicamente quien lo dibujó. La base tampoco deja que alguien se lo apruebe solo | Aprobar uno en el Supabase real |
+| El moderador lo ve en el mapa antes de decidir | Sí | Desde el panel se abre la página con el dibujo en color coral. Se aprueba, se rechaza y se quita | Lo mismo |
+| Un dibujo a medias no se pierde | Sí | Al cerrar, al recargar y si se corta la señal al enviarlo. Al intentar otra vez no se duplica. «Borrar todo» pregunta antes | En una zona con poca señal |
+| No entran dibujos mal hechos | Sí | Fuera de la zona, de un solo punto, muy cortos o con más de 100 puntos | Nada |
+
 ---
 
 ## `supabase.sql`, parte por parte
@@ -100,10 +112,10 @@ Se ejecutó dos veces seguidas, sin errores, en un PostgreSQL 19 con los mismos 
 | Parte | Qué se comprobó |
 |---|---|
 | Tablas | Rechazan puntos fuera de la zona, textos muy largos, tipos inventados y fotos con el nombre de otro reporte |
-| Permisos por columna | Nadie de afuera puede cambiar el estado, la fecha ni marcar algo como falso, ni aprobar su propio negocio |
-| Políticas por fila | Las 7 tablas tienen candado. Los celulares suscritos no los puede leer nadie de afuera |
+| Permisos por columna | Nadie de afuera puede cambiar el estado, la fecha ni marcar algo como falso, ni aprobar su propio negocio o su propio canal |
+| Políticas por fila | Las 8 tablas tienen candado. Los celulares suscritos no los puede leer nadie de afuera |
 | Vista `reportes_visibles` | Respeta los candados de quien mira. Oculta un reporte cuando «ya está bien» gana por 3 votos, y los de más de 7 días |
-| Freno contra el abuso | Por minuto y entre todos: 30 reportes, 200 votos, 100 celulares y 10 negocios |
+| Freno contra el abuso | Por minuto y entre todos: 30 reportes, 200 votos, 100 celulares, 10 negocios y 10 canales |
 | Carpeta `fotos` | Pública, 512 000 bytes, solo JPEG. Solo se sube la foto de un reporte ya enviado, y solo los moderadores borran |
 
 El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real rechazó un PNG, un archivo de 600 KB y una foto sin reporte.
@@ -119,7 +131,7 @@ El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real r
 - **Abuso:** campo trampa, espera de 60 segundos, claves secretas pegadas donde no van y código escrito en los formularios.
 - **Hora:** siempre la de Ecuador, aunque el celular esté en otro país.
 - **Alertas:** borra los celulares que ya no existen, envía en lotes de 50, insiste si el servicio está ocupado y no da por avisado lo que no pudo enviar.
-- **Peso:** la primera carga son 154 KB comprimidos. El límite era 250.
+- **Peso:** la primera carga son 163 KB comprimidos. El límite era 250.
 - **Velocidad:** en un celular cuatro veces más lento que esta computadora, y sin contar la señal, los niveles salen en 0,9 segundos y el mapa en 1,3.
 - **Accesibilidad:** contraste AA de día y de noche, botones de 44 px, etiquetas en todos los campos y títulos en orden. Sobre la portada, que cambia con la hora, el contraste se midió punto por punto en 14 casos: noche, amanecer, mediodía, atardecer y lluvia.
 

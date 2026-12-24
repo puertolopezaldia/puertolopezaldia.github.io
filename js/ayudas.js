@@ -90,6 +90,15 @@ window.Ayudas = (function () {
     relojAviso = setTimeout(() => { $("globo").hidden = true; }, 12000);
   }
 
+  // Para lo que no se puede deshacer: el primer toque pregunta, el segundo lo hace
+  function preguntar(boton, pregunta, hacer) {
+    const volver = () => { boton.textContent = boton.dataset.texto; delete boton.dataset.texto; };
+    if (boton.dataset.texto) { volver(); hacer(); return; }
+    boton.dataset.texto = boton.textContent;
+    boton.textContent = pregunta;
+    setTimeout(() => { if (boton.dataset.texto) volver(); }, 6000);
+  }
+
   /* ========== 2. GUARDAR Y PEDIR DATOS ========== */
 
   // Guarda y lee en el celular. Si el navegador no lo permite, no pasa nada.
@@ -221,6 +230,21 @@ window.Ayudas = (function () {
   const milimetros = (v) => conComa(v, 0, v < 10 ? 1 : 0) + "\u00a0mm";
   const grados = (v, dec) => numero(v, dec || 0) + "\u00a0°C";
 
+  // Cuántos metros mide una línea de puntos [lat, lon]
+  function largoDe(linea) {
+    let total = 0;
+    for (let i = 1; i < linea.length; i++) {
+      const [lat, lon] = linea[i - 1], [lat2, lon2] = linea[i];
+      total += Math.hypot((lat2 - lat) * 110574, (lon2 - lon) * 111320 * Math.cos(lat * Math.PI / 180));
+    }
+    return total;
+  }
+  // "240 metros" o "1,3 km"
+  function largoEnPalabras(linea) {
+    const m = largoDe(linea);
+    return m < 950 ? numero(m < 50 ? m : Math.round(m / 10) * 10) + " metros" : numero(m / 1000, 1) + "\u00a0km";
+  }
+
   /* ========== 4. HABLAR CON SUPABASE ========== */
 
   // Protección: si alguien pega por error la clave SECRETA en config.js,
@@ -257,12 +281,12 @@ window.Ayudas = (function () {
     ? direccion + "/storage/v1/object/public/fotos/" + nombre : null);
 
   return {
-    $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
+    $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar, preguntar,
     GRAVEDAD, VOTOS_PARA_OCULTAR,
     caja, pedir, traer, idNuevo,
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
     sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto,
-    numero, metros, milimetros, grados,
+    numero, metros, milimetros, grados, largoDe, largoEnPalabras,
     conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
   };
 })();

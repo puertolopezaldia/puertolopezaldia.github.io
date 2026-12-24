@@ -159,6 +159,44 @@ for (const automaticos of [false, true]) {
       assert.deepEqual(await anon("select nombre, categoria, telefono from negocios where estado = 'aprobado'"), [{ nombre: "Negocio de prueba", categoria: "Tienda", telefono: "0900000000" }]);
     });
 
+    await t.test("canales: cualquiera dibuja, y solo se ven los que aprueba la moderadora", async () => {
+      const dibujar = (puntos, { tipo = "Canal", nombre = "null", extra = "", valor = "" } = {}) =>
+        anon(`insert into cauces (tipo, nombre, puntos${extra}) values ('${tipo}', ${nombre}, '${typeof puntos === "string" ? puntos : JSON.stringify(puntos)}'${valor})`);
+      const linea = [[-1.557, -80.8133], [-1.559, -80.8124]], publicados = () => anon("select tipo, nombre, puntos from cauces");
+      await dibujar(linea, { nombre: "'Canal de prueba'" });
+      assert.deepEqual(await publicados(), []);
+      await falla(dibujar(linea, { extra: ", estado", valor: ", 'aprobado'" }), "42501");
+      await falla(dibujar(linea, { extra: ", creado", valor: ", now()" }), "42501");
+      await falla(anon("select creado from cauces"), "42501");
+      await falla(anon("update cauces set estado = 'aprobado'"), "42501");
+      await falla(anon("delete from cauces"), "42501");
+      const [c] = await moderadora("select id, estado, creado from cauces");
+      assert.equal(c.estado, "pendiente");
+      await vecino(`update cauces set estado = 'aprobado' where id = '${c.id}'`);         // con sesión, pero no es moderador
+      assert.deepEqual(await publicados(), []);
+      await falla(moderadora(`update cauces set puntos = '[[-1.5,-80.8],[-1.6,-80.8]]' where id = '${c.id}'`), "42501");
+      await moderadora(`update cauces set estado = 'aprobado' where id = '${c.id}'`);
+      assert.deepEqual(await publicados(), [{ tipo: "Canal", nombre: "Canal de prueba", puntos: linea }]);
+      await moderadora(`update cauces set estado = 'rechazado' where id = '${c.id}'`);
+      assert.deepEqual(await publicados(), []);
+      // Enviarlo otra vez (se cortó la señal y se volvió a intentar) no lo duplica
+      await falla(dibujar(linea, { extra: ", id", valor: `, '${c.id}'` }), "23505");
+    });
+
+    await t.test("canales: se rechazan los dibujos mal hechos, y hay un máximo de 10 por minuto", async () => {
+      await bd.exec("delete from public.cauces");
+      const dibujar = (puntos, tipo = "Canal", nombre = "null") => anon(`insert into cauces (tipo, nombre, puntos) values ('${tipo}', ${nombre}, '${typeof puntos === "string" ? puntos : JSON.stringify(puntos)}')`);
+      const p = [-1.557, -80.8133], q = [-1.559, -80.8124], muchos = (n) => Array.from({ length: n }, (_, i) => [-1.55 - i / 10000, -80.81]);
+      for (const malo of [[], [p], [p, [-2.2, -79.9]], [p, [-1.559]], [p, [...q, 3]], [p, ["-1.559", "-80.8124"]], [p, null], [p, { lat: 1 }], [p, "x"], muchos(101),
+        { a: 1 }, "null", "5", '"texto"', `[[-1.557,-80.8133],[-1.559,-80.81240${"0".repeat(5000)}1]]`]) await falla(dibujar(malo), "23514");
+      await falla(dibujar([p, q], "Fiesta"), "23514");
+      await falla(dibujar([p, q], "Canal", "'x'"), "23514");
+      await falla(dibujar([p, q], "Canal", `'${"x".repeat(81)}'`), "23514");
+      await dibujar(muchos(100), "Río");
+      for (let i = 0; i < 9; i++) await dibujar([p, q], "Quebrada");
+      await falla(dibujar([p, q]), "PT429");
+    });
+
     await t.test("emergencia: todos la ven, solo la moderadora la cambia", async () => {
       assert.deepEqual(await anon("select activa from emergencia where id = 1"), [{ activa: false }]);
       await falla(anon("update emergencia set activa = true"), "42501");
@@ -235,7 +273,7 @@ for (const automaticos of [false, true]) {
 
     await t.test("ninguna tabla quedó sin candado", async () => {
       const { rows } = await bd.query("select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'");
-      assert.equal(rows.length, 7);
+      assert.equal(rows.length, 8);
       for (const r of rows) assert.equal(r.relrowsecurity, true, r.relname);
       const [vista] = (await bd.query("select reloptions from pg_class where relname = 'reportes_visibles'")).rows;
       assert.deepEqual(vista.reloptions, ["security_invoker=true"]);

@@ -480,6 +480,13 @@ button { font: inherit; }
 .leyenda .letra-a { width: 24px; height: 24px; border-radius: 7px; font-size: .875rem; }
 .raya { width: 26px; height: 5px; border-radius: 3px; }
 .raya-rio { background: var(--rio); }
+.raya-canal { border-radius: 0; background: repeating-linear-gradient(90deg, var(--rio) 0 8px, transparent 8px 12px); }
+.falta-canal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; font-weight: 650; }
+/* El canal que se dibujó en este celular y todavía nadie aprueba se ve más claro */
+.cauce-mio { opacity: .75; }
+/* El nombre que se queda sobre un dibujo por aprobar, cuando lo abre un moderador */
+.leaflet-tooltip.rotulo { padding: 8px 13px; border: 0; border-radius: 999px; background: var(--azul); color: #fff; font: inherit; font-weight: 750; line-height: 1.2; }
+.leaflet-tooltip-top.rotulo::before { border-top-color: var(--azul); }
 
 /* La bola de color de cada reporte: verde, amarilla o roja, con borde blanco */
 .bola { flex: none; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: var(--borde-campo); box-shadow: 0 0 0 1px var(--borde-campo); }
@@ -516,6 +523,11 @@ button { font: inherit; }
 .mapa.con-ventana ~ .guia { visibility: hidden; }
 .sin-dedo .guia-dedo { display: none; }
 
+/* Mientras se dibuja un canal, cada toque es un punto: nada de lo que está en el mapa responde */
+.mapa.dibujando { cursor: crosshair; }
+.mapa.dibujando .leaflet-interactive { pointer-events: none; }
+.mapa.dibujando .pin { display: none; }
+
 /* La tarjeta que sale al marcar un lugar */
 .ficha-lugar {
   position: absolute; inset-inline: 10px; bottom: 10px; z-index: 6; display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px;
@@ -546,6 +558,7 @@ button { font: inherit; }
 .reportar-nombre h2 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -.015em; line-height: 1.2; }
 .reportar-nombre p { color: var(--suave); font-size: 1rem; line-height: 1.25; }
 .avance { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding-inline: 4px; }
+.avance-2 { grid-template-columns: 1fr 1fr; }
 .avance span { height: 6px; border-radius: 3px; background: var(--gris-fondo); overflow: hidden; }
 .avance span::before { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--coral); transform: scaleX(0); transform-origin: left; }
 .avance .hecho::before { transform: none; }
@@ -569,6 +582,11 @@ button { font: inherit; }
 .reportar[data-paso="1"] h3 { margin-bottom: 4px; }
 .paso-ayuda { font-size: 1.125rem; line-height: 1.35; }
 .paso-otro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borde); font-weight: 650; }
+/* Los botones de borrar van sobre el mapa: así queda más grande, y no cambia de tamaño al dibujar */
+.canal-botones { position: absolute; inset-inline: 10px; bottom: 34px; z-index: 6; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; }
+.canal-botones .boton { min-height: 48px; padding: 0 16px; background: var(--tarjeta); color: var(--texto); box-shadow: 0 8px 22px rgb(3 30 44 / .34); pointer-events: auto; }
+.canal-ubicacion { width: 100%; margin-top: 10px; }
+#canal .paso-ayuda { min-height: 2.7em; }
 .cercanas { margin-bottom: 4px; }
 .cercanas .pastillas { margin-top: 8px; }
 .reportar .campo-titulo { margin-top: 14px; }
@@ -582,6 +600,9 @@ button { font: inherit; }
   display: flex; align-items: center; gap: 11px; min-height: 64px; padding: 9px 13px;
   border: 2px solid var(--borde); border-radius: 18px; background: var(--tarjeta); font-weight: 750; line-height: 1.15;
 }
+.opciones-3 { grid-template-columns: repeat(3, 1fr); }
+.opciones-3 .opcion:last-child { grid-column: auto; }
+.opciones-3 .opcion span { flex-direction: column; justify-content: center; gap: 4px; padding: 12px 4px 10px; }
 .opcion .icono { width: 34px; height: 34px; stroke-width: 1.7; color: var(--enlace); }
 .opcion input:checked + span { background: var(--azul); border-color: var(--azul); color: #fff; }
 .opcion input:checked + span .icono { color: #fff; }
@@ -616,7 +637,7 @@ button { font: inherit; }
 .reportar-pie { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
 .reportar-pie .boton { width: 100%; min-height: 62px; font-size: 1.1875rem; }
 /* Mientras falte algo, el botón no compite con la pregunta */
-.reportar.falta #paso-siguiente { background: var(--gris-fondo); color: var(--texto); filter: none; }
+.reportar.falta #paso-siguiente, .reportar.falta #canal-siguiente { background: var(--gris-fondo); color: var(--texto); filter: none; }
 
 .paso-final { display: grid; justify-items: center; padding-top: 11vh; }
 .final-dibujo { width: 148px; height: 148px; fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }

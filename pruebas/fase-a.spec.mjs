@@ -21,9 +21,11 @@ test("los indicadores muestran nivel y dato correctos", async ({ page, abrir }) 
   await expect(page.locator("#estado-datos")).toHaveText("Actualizado hoy a las 07:10");
   await expect(page.locator("#fecha-hoy")).toHaveText("Jueves 24 de diciembre de 2026");
   // Las dos tarjetas van una al lado de la otra
-  const [a, b] = [await mar.boundingBox(), await lluvia.boundingBox()];
-  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
-  expect(b.x).toBeGreaterThan(a.x + a.width);
+  await expect(async () => {                              // se espera a que terminen de entrar
+    const [a, b] = [await mar.boundingBox(), await lluvia.boundingBox()];
+    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+  }).toPass({ timeout: 7000 });
 });
 
 test("los gráficos tienen 72 barras, línea de peligro, días y hora actual", async ({ page, abrir }) => {

@@ -87,3 +87,11 @@ Las crea `npm run capturas`, desde la carpeta `pruebas`.
 ## Presentación (landing.html)
 
 <img src="celular/21-presentacion.jpg" width="260" alt="Presentación (landing.html), celular"> <img src="oscuro/21-presentacion.jpg" width="260" alt="Presentación (landing.html), celular de noche"> <img src="escritorio/21-presentacion.jpg" width="520" alt="Presentación (landing.html), computadora">
+
+## Dibujar un canal que falta
+
+<img src="celular/22-dibujar-canal.jpg" width="260" alt="Dibujar un canal que falta, celular"> <img src="oscuro/22-dibujar-canal.jpg" width="260" alt="Dibujar un canal que falta, celular de noche"> <img src="escritorio/22-dibujar-canal.jpg" width="520" alt="Dibujar un canal que falta, computadora">
+
+## Panel: canales
+
+<img src="celular/23-panel-canales.jpg" width="260" alt="Panel: canales, celular"> <img src="oscuro/23-panel-canales.jpg" width="260" alt="Panel: canales, celular de noche"> <img src="escritorio/23-panel-canales.jpg" width="520" alt="Panel: canales, computadora">

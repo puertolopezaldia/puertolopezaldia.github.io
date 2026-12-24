@@ -7,8 +7,9 @@
    3. Cifras y gráfico
    4. Reportes
    5. Negocios
-   6. Modo emergencia
-   7. Arranque
+   6. Canales que dibujan los vecinos
+   7. Modo emergencia
+   8. Arranque
 
   La seguridad de verdad está en supabase.sql: aunque alguien cambie este archivo en
   su computadora, la base no le deja tocar nada si su correo no está en "moderadores".
@@ -20,14 +21,14 @@
   "use strict";
 
   const {
-    $, crear, icono, bola, botonLlamar, enlaceWhatsApp, decir, avisar, GRAVEDAD, VOTOS_PARA_OCULTAR,
-    dos, mayuscula, enEcuador, textoFecha, hoy, sumarDias, nombreDia, fechaCorta, haceCuanto,
+    $, crear, icono, bola, botonLlamar, enlaceWhatsApp, decir, avisar, preguntar, GRAVEDAD, VOTOS_PARA_OCULTAR,
+    dos, mayuscula, enEcuador, textoFecha, hoy, sumarDias, nombreDia, fechaCorta, haceCuanto, largoEnPalabras,
     conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
   } = window.Ayudas;
 
   const estado = {
-    reportes: [], negocios: [], emergencia: null, celulares: null, alertas: null,
-    verReportes: "abierto", verNegocios: "pendiente", cuantos: 50
+    reportes: [], negocios: [], cauces: [], emergencia: null, celulares: null, alertas: null,
+    verReportes: "abierto", verNegocios: "pendiente", verCanales: "pendiente", cuantos: 50
   };
 
   function mostrar(pantalla) {
@@ -74,7 +75,7 @@
     sesion = null;
     try { sessionStorage.removeItem(CLAVE); } catch { /* no había nada guardado */ }
     // Que no quede nada en pantalla para la siguiente persona
-    Object.assign(estado, { reportes: [], negocios: [], emergencia: null, celulares: null, alertas: null });
+    Object.assign(estado, { reportes: [], negocios: [], cauces: [], emergencia: null, celulares: null, alertas: null });
     $("entrada-aviso").textContent = aviso || "";
     $("entrada-aviso").hidden = !aviso;
     mostrar("entrada");
@@ -173,6 +174,7 @@
     const partes = {
       reportes: () => todas("/rest/v1/reportes?select=id,creado,espera_min,lat,lon,calle,tipo,gravedad,detalle,foto,estado,falso,votos(tipo)&creado=gte." + hace7 + "&order=creado.desc"),
       negocios: () => todas("/rest/v1/negocios?select=id,creado,nombre,categoria,telefono,detalle,estado&estado=in.(pendiente,aprobado)&order=creado.desc"),
+      cauces: () => todas("/rest/v1/cauces?select=id,creado,tipo,nombre,puntos,estado&estado=in.(pendiente,aprobado)&order=creado.desc"),
       emergencia: async () => (await conSesion("/rest/v1/emergencia?select=activa,titulo,mensaje,actualizado&id=eq.1"))[0],
       celulares: () => conSesion("/rest/v1/rpc/total_suscripciones"),
       alertas: () => conSesion("/rest/v1/estado_alertas?select=clave,nivel,actualizado")
@@ -197,6 +199,7 @@
     pintarSemana();
     pintarReportes();
     pintarNegocios();
+    pintarCanales();
     pintarEmergencia();
   }
 
@@ -209,6 +212,7 @@
   const oculto = (r) => r.estado === "abierto" && votos(r, "ya_bien") - votos(r, "sigue") >= VOTOS_PARA_OCULTAR;
   const abiertos = () => estado.reportes.filter((r) => r.estado === "abierto");
   const pendientes = () => estado.negocios.filter((n) => n.estado === "pendiente");
+  const canalesPendientes = () => estado.cauces.filter((c) => c.estado === "pendiente");
 
   function pintarCifras() {
     const cifra = (nombre, valor) => crear("div", { class: "cifra" }, crear("p", { class: "cifra-valor" }, String(valor)), crear("p", { class: "cifra-nombre" }, nombre));
@@ -219,6 +223,7 @@
       cifra("celulares con alertas", estado.celulares === null ? "?" : estado.celulares));
     $("cuenta-reportes").textContent = abiertos().length;
     $("cuenta-negocios").textContent = pendientes().length;
+    $("cuenta-canales").textContent = canalesPendientes().length;
     $("cuenta-emergencia").hidden = !(estado.emergencia && estado.emergencia.activa);
     pintarAlertas();
   }
@@ -261,15 +266,6 @@
       type: "button", class: "pastilla", "aria-pressed": String(valor === elegida),
       onclick: () => { alElegir(valor); $(id).querySelector('[aria-pressed="true"]').focus(); }
     }, texto)));
-  }
-
-  // Para lo que no se puede deshacer: el primer toque pregunta, el segundo lo hace
-  function preguntar(boton, pregunta, hacer) {
-    const volver = () => { boton.textContent = boton.dataset.texto; delete boton.dataset.texto; };
-    if (boton.dataset.texto) { volver(); hacer(); return; }
-    boton.dataset.texto = boton.textContent;
-    boton.textContent = pregunta;
-    setTimeout(() => { if (boton.dataset.texto) volver(); }, 6000);
   }
 
   // Hace un cambio desde una tarjeta: apaga sus botones y dice cómo salió
@@ -380,7 +376,40 @@
       : [crear("li", { class: "vacio" }, estado.verNegocios === "pendiente" ? "No hay negocios por aprobar." : "Todavía no hay negocios publicados desde el panel.")]));
   }
 
-  /* ========== 6. MODO EMERGENCIA ========== */
+  /* ========== 6. CANALES QUE DIBUJAN LOS VECINOS ========== */
+
+  function tarjetaCanal(c) {
+    const nombre = c.nombre || c.tipo + " sin nombre";
+    const pasarA = (nuevo, listo) => () => hacer(tarjeta, async () => {
+      await cambiar("cauces", c.id, { estado: nuevo });
+      c.estado = nuevo;
+      estado.cauces = estado.cauces.filter((x) => x.estado !== "rechazado");
+    }, listo + nombre);
+    const tarjeta = crear("li", { class: "negocio", "data-id": c.id },
+      crear("p", { class: "negocio-nombre" }, nombre),
+      crear("p", { class: "negocio-categoria" }, c.tipo + ", " + largoEnPalabras(c.puntos)),
+      crear("p", { class: "nota" }, "Dibujado " + haceCuanto(c.creado) + "."),
+      crear("div", { class: "acciones" },
+        // El dibujo viaja en el enlace: la página todavía no puede leer lo que no está aprobado
+        crear("a", { class: "boton boton-claro", href: "./?linea=" + c.puntos.map((p) => p.map(Number).join(",")).join(";") + "#mapa", target: "_blank", rel: "noopener" }, "Ver en el mapa")),
+      crear("div", { class: "acciones" },
+        c.estado === "pendiente"
+          ? [crear("button", { type: "button", class: "boton boton-whatsapp", onclick: pasarA("aprobado", "Ya está en el mapa: ") }, "Aprobar"),
+              crear("button", { type: "button", class: "boton boton-claro", onclick: pasarA("rechazado", "Rechazado: ") }, "Rechazar")]
+          : crear("button", { type: "button", class: "boton boton-claro", onclick: (e) => preguntar(e.currentTarget, "¿Quitar? Toca otra vez", pasarA("rechazado", "Ya no está en el mapa: ")) }, "Quitar del mapa")),
+      crear("p", { class: "mensaje", role: "status" }));
+    return tarjeta;
+  }
+
+  function pintarCanales() {
+    pastillas("pestanas-canales", [["pendiente", "Por aprobar (" + canalesPendientes().length + ")"], ["aprobado", "Publicados (" + (estado.cauces.length - canalesPendientes().length) + ")"]],
+      estado.verCanales, (valor) => { estado.verCanales = valor; pintarCanales(); });
+    const lista = estado.cauces.filter((c) => c.estado === estado.verCanales);
+    $("lista-canales").replaceChildren(...(lista.length ? lista.map(tarjetaCanal)
+      : [crear("li", { class: "vacio" }, estado.verCanales === "pendiente" ? "No hay canales por aprobar." : "Todavía no hay canales dibujados por los vecinos en el mapa.")]));
+  }
+
+  /* ========== 7. MODO EMERGENCIA ========== */
 
   let textoCargado = null;            // lo último que se puso en los campos
 
@@ -448,7 +477,7 @@
     if (datos) cambiarEmergencia(datos, "Texto guardado. Ya se ve en la página.");
   }
 
-  /* ========== 7. ARRANQUE ========== */
+  /* ========== 8. ARRANQUE ========== */
 
   function verVista(nombre) {
     for (const b of document.querySelectorAll("[data-vista]")) {
