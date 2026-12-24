@@ -107,6 +107,25 @@ test("el mar sencillo también lleva los datos de verdad", async ({ page, abrir 
   expect(noche.estrellas).toBeGreaterThan(.8);
 });
 
+// Pasó de verdad el 24 de diciembre de 2026: un solazo, y la portada con lluvia
+for (const [caso, hora, ahora, texto, llueve] of [
+  ["con sol no llueve, aunque el pronóstico diga garúa", "13:45", { weather_code: 55, cloud_cover: 41, shortwave_radiation: 792 }, "Casi despejado. Según el pronóstico, puede caer una garúa.", false],
+  ["con el cielo oscuro, la garúa fuerte sí se ve", "13:45", { weather_code: 55, cloud_cover: 100, shortwave_radiation: 190 }, "Garúa fuerte", true],
+  ["la garúa ligera solo se avisa", "13:45", { weather_code: 51, cloud_cover: 98, shortwave_radiation: 300 }, "Nublado. Según el pronóstico, puede caer una garúa.", false],
+  ["un aguacero de verdad se ve siempre", "13:45", { weather_code: 82, cloud_cover: 60, shortwave_radiation: 700 }, "Aguaceros muy fuertes", true],
+  ["con nubes altas y buen sol no dice nublado", "13:45", { weather_code: 3, cloud_cover: 95, shortwave_radiation: 700 }, "Algo nublado", false],
+  ["de noche se miran las nubes", "21:00", { weather_code: 80, cloud_cover: 15, shortwave_radiation: 0 }, "Casi despejado. Según el pronóstico, puede caer una garúa.", false],
+  ["de noche y nublado, los aguaceros se ven", "21:00", { weather_code: 80, cloud_cover: 100, shortwave_radiation: 0 }, "Aguaceros ligeros", true],
+  ["si faltan esos datos, vale lo que diga el pronóstico", "13:45", { weather_code: 61, cloud_cover: undefined, shortwave_radiation: undefined }, "Lluvia ligera", true]
+]) test("el cielo de la portada: " + caso, async ({ page, abrir }) => {
+  const clima = leerJSON("clima.json");
+  Object.assign(clima.current, ahora, { time: "2026-12-24T" + hora });
+  await abrir({ clima, hora: "2026-12-24T" + hora + ":00-05:00" });
+  await expect(page.locator("#clima-fichas .ficha").first()).toContainText(texto);
+  await expect(page.locator("#clima-fichas .ficha").first()).not.toContainText(texto + ".");
+  await expect.poll(() => page.locator(".gotas").evaluate((g) => !g.hidden)).toBe(llueve);
+});
+
 test("si la persona pidió menos movimiento, la portada queda quieta", async ({ page, abrir }) => {
   await rapido(page);
   await page.emulateMedia({ reducedMotion: "reduce" });

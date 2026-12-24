@@ -520,6 +520,7 @@ test("si pegan la clave secreta en config.js, avisa en rojo y no la usa", async 
 });
 
 test("formularios: contraste, tamaño, etiquetas y 360 px, de día y de noche", async ({ page, abrir, supabase }) => {
+  test.slow();                                             // en WebKit sola ya toma 20 segundos
   const foto = await crearFoto(page, 600, 400);
   await supabase.sembrar({ sigue: 1, calle: "Una calle de prueba con un nombre larguísimo para ver que no se salga de la pantalla ni del cuadro blanco" });
   await supabase.sembrar({ gravedad: 2 }); await supabase.sembrar({ gravedad: 1 });

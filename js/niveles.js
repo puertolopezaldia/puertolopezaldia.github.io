@@ -91,7 +91,7 @@ globalThis.Niveles = (function () {
   function urlClima(punto) {
     return "https://api.open-meteo.com/v1/forecast" +
       "?latitude=" + punto.lat + "&longitude=" + punto.lon +
-      "&current=temperature_2m,weather_code" +
+      "&current=temperature_2m,weather_code,cloud_cover,shortwave_radiation" +
       "&hourly=precipitation" +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max" +
       "&timezone=America%2FGuayaquil&past_days=1&forecast_days=4";

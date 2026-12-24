@@ -183,7 +183,7 @@
     const guardada = olas ? (olas.wave_height || [])[N.indiceAhora(olas.time, textoFechaHora(ahora()))] : null;
     const altura = esNumero(m.wave_height) ? m.wave_height : esNumero(guardada) ? guardada : null;
     const o = (v) => (esNumero(v) ? v : null);
-    window.Escena.mostrar({ ms: Date.now(), ola: altura, periodo: o(m.wave_period), direccion: o(m.wave_direction), codigo: o(c.weather_code), peligro: nivelMar().nivel === 3 });
+    window.Escena.mostrar({ ms: Date.now(), ola: altura, periodo: o(m.wave_period), direccion: o(m.wave_direction), codigo: cieloAhora(c).codigo, peligro: nivelMar().nivel === 3 });
     const leyenda = $("escena-leyenda");
     leyenda.hidden = !esNumero(m.wave_height);
     if (!leyenda.hidden) leyenda.replaceChildren("Así están las olas ahora: " + metros(N.redondearOla(m.wave_height)),
@@ -416,6 +416,28 @@
     95: "Tormenta eléctrica", 96: "Tormenta con granizo", 99: "Tormenta fuerte con granizo"
   };
 
+  /*
+    El cielo de este momento. El pronóstico dice "garúa" en la mitad de las horas, aunque haya sol,
+    porque mira una zona de varios kilómetros. Por eso también se mira cuánto sol llega al suelo:
+      - Garúa ligera (51, 53): se muestra el cielo y se avisa que puede caer una garúa.
+      - Garúa fuerte, lluvia o aguaceros ligeros (55, 61, 80): igual, pero solo si hay sol.
+      - Lluvia más fuerte y tormentas: se muestran siempre.
+    Devuelve { codigo, garua }. Esto no cambia los niveles: esos salen de los milímetros de 24 horas.
+  */
+  function cieloAhora(c) {
+    if (!esNumero(c.weather_code)) return { codigo: null, garua: false };
+    const nubes = esNumero(c.cloud_cover) ? c.cloud_cover : null;
+    // De 0 a 1: cuánto sol llega, comparado con un día sin nubes y el sol a esa misma altura
+    const alto = c.time ? Math.sin(window.Escena.astros(new Date(c.time + ":00-05:00").getTime()).sol.altura * Math.PI / 180) : 0;
+    const sol = alto > 0.14 && esNumero(c.shortwave_radiation) ? c.shortwave_radiation / (1098 * alto * Math.exp(-0.057 / alto)) : null;
+
+    const haySol = sol !== null ? sol >= 0.6 : nubes !== null && nubes < 60;
+    const garua = [51, 53].includes(c.weather_code) || (haySol && [55, 61, 80].includes(c.weather_code));
+    if (c.weather_code > 3 && !garua) return { codigo: c.weather_code, garua };
+    const visto = sol !== null ? (sol >= 0.85 ? 1 : haySol ? 2 : 3) : nubes === null ? 3 : nubes < 20 ? 1 : haySol ? 2 : 3;
+    return { codigo: garua ? visto : Math.min(c.weather_code, sol !== null ? visto : 3), garua };
+  }
+
   function pintarClima() {
     if (!estado.clima) return;
     const aviso = $("clima-aviso"), datos = estado.clima.datos;
@@ -433,8 +455,9 @@
     const actual = datos.current || {};
     const fichaLluvia = (titulo, v) => ficha(titulo, v === null ? "Sin datos" : milimetros(v), [textoNivel(nivel24(v))], nivel24(v));
 
+    const cielo = cieloAhora(actual);
     const fichaAhora = !estado.clima.viejo && esNumero(actual.temperature_2m) &&
-      ficha("Ahora", grados(actual.temperature_2m), [CIELO[actual.weather_code] || ""]);
+      ficha("Ahora", grados(actual.temperature_2m), [(CIELO[cielo.codigo] || "") + (cielo.garua ? ". Según el pronóstico, puede caer una garúa." : "")]);
     if (fichaAhora) fichaAhora.classList.add("ficha-ancha");
 
     $("clima-fichas").replaceChildren(...[

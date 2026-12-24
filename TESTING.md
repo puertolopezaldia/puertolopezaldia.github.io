@@ -6,9 +6,9 @@ Revisión del 24 de diciembre de 2026.
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
-| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 295 | Pasan todas |
-| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, y el mar de la portada) | 105 | Pasan todas |
-| Lo mismo en Firefox (fases A, B, D, F y G, y el mar de la portada) | 106 | Pasan todas |
+| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 311 | Pasan todas |
+| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, y el mar de la portada) | 113 | Pasan todas |
+| Lo mismo en Firefox (fases A, B, D, F y G, y el mar de la portada) | 114 | Pasan todas |
 | La base de datos: `supabase.sql` en un PostgreSQL de verdad | 34 | Pasan todas |
 | El programa de alertas | 24 | Pasan todas |
 
@@ -85,6 +85,7 @@ Nació de un problema real: quien abrió la página por primera vez creyó que s
 | El teclado del celular no tapa el botón «Siguiente» | Sí | Se simula el espacio que deja libre el teclado de un iPhone y de un Android | Escribir una calle en los dos |
 | El mapa se acerca solo y propone el nombre de la calle | Sí | Se toca una calle que está en `calles.json` y su nombre sale para elegirlo. Si la persona ya movió el mapa, se respeta | OpenStreetMap solo tiene 22 nombres. Se pueden agregar más ahí |
 | La portada muestra el mar de verdad | Sí | Las olas llevan la altura del pronóstico. El sol, la luna y el color del cielo van con la hora. Con Peligro no salen botes | Verla a distintas horas, junto al mar |
+| Con sol no se dibuja lluvia | Sí | Con los datos reales del día en que falló, y con otros siete cielos, de día y de noche | Mirar por la ventana y comparar. Es un pronóstico: puede fallar |
 | En un celular lento queda un mar sencillo, con los mismos datos | Sí | Se simula una tarjeta gráfica que demora: la página lo nota y no pinta el otro. Si solo estaba ocupada al abrir, insiste | Un Android barato |
 | Se respeta a quien pidió «menos movimiento», y no se gasta batería por gusto | Sí | Se cuentan los dibujos: ninguno si se pidió calma, y ninguno cuando la portada no se ve | Medir la batería en un celular |
 | Los números se comparan con algo conocido | Sí | La ola, con una persona de 1,65 m. La lluvia, con baldes de 20 litros en cada metro cuadrado | Que un pescador diga si el dibujo se parece |
@@ -183,6 +184,7 @@ Quedan anotados porque cada uno podía hacer daño sin que nadie lo notara:
 - Al tocar una calle junto a una quebrada solo salía el nombre de la quebrada. Ahora ahí mismo se puede reportar.
 - Al tocar un reporte de la lista, a veces su ventana quedaba cortada por el borde del mapa.
 - En Firefox y en Safari, preparar el mar de la portada trababa la página hasta 2 segundos al abrir. Ahora se prepara aparte.
+- Con un sol fuerte, la portada mostraba lluvia. El pronóstico decía «garúa», algo que repite en la mitad de las horas, y la página no miraba nada más. Ahora también mira cuánto sol llega al suelo y cuántas nubes hay. Los niveles no cambian: salen de los milímetros de 24 horas.
 
 ## Cómo repetir las pruebas
 
