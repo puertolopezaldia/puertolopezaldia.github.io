@@ -30,13 +30,15 @@ window.Figuras = (function () {
 
   // Hasta dónde le llega la ola a una persona de esa altura
   function hastaDonde(altura) {
+    if (altura < .3) return "Le llegan al tobillo a una persona.";
     if (altura < .7) return "Le llegan a la rodilla a una persona.";
     if (altura < 1.1) return "Le llegan a la cintura a una persona.";
     if (altura < 1.35) return "Le llegan al pecho a una persona.";
     if (altura < 1.55) return "Le llegan al cuello a una persona.";
     if (altura < 1.85) return "Son tan altas como una persona.";
     if (altura < 2.9) return "Son más altas que una persona.";
-    return "Son casi el doble de altas que una persona.";
+    if (altura < 3.5) return "Son casi el doble de altas que una persona.";
+    return "Son más del doble de altas que una persona.";
   }
 
   let ola = null;                            // piezas del dibujo, cuando ya existe

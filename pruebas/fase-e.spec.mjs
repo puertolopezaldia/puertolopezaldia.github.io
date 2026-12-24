@@ -299,6 +299,7 @@ test("si la emergencia ya terminó, lo dice", async ({ page, abrir, supabase }) 
 });
 
 test("quien llega con #emergencia, #mar o #clima termina viendo esa sección", async ({ page, abrir, supabase }) => {
+  test.slow();                                             // imita un celular 4 veces más lento
   await supabase.bd.query("update public.emergencia set activa = true, titulo = 'Desborde de prueba'");
   for (let i = 0; i < 8; i++) await supabase.sembrar({ calle: "Calle de prueba " + i });
   // El título de la sección queda arriba, sin que lo tape el menú (50 px)

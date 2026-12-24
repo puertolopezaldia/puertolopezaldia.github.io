@@ -362,7 +362,24 @@
 
 </main>
 
-<!-- Se esconde en la portada, que ya tiene su botón, y cuando el formulario está a la vista -->
+<footer class="pie">
+  <svg class="borde-olas" aria-hidden="true"><use href="#d-olas"></use></svg>
+  <div class="ancho">
+    <p class="pie-aviso"><strong>Las alertas de esta página son orientativas.</strong> No reemplazan los avisos oficiales de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.</p>
+    <ul class="pie-enlaces">
+      <li><a href="https://www.inamhi.gob.ec" target="_blank" rel="noopener">INAMHI: lluvias</a></li>
+      <li><a href="https://www.inocar.mil.ec" target="_blank" rel="noopener">INOCAR: mar y mareas</a></li>
+      <li><a href="https://www.gestionderiesgos.gob.ec" target="_blank" rel="noopener">Gestión de Riesgos</a></li>
+      <li><a href="https://www.ecu911.gob.ec" target="_blank" rel="noopener">ECU 911</a></li>
+    </ul>
+    <p><a class="pie-proyecto" href="landing.html">Conoce el proyecto y cómo ayudar</a></p>
+    <p>Página comunitaria, gratuita y sin anuncios. Para reportar no pedimos tu nombre ni tu teléfono. No usamos rastreadores. <span id="manual-fecha"></span></p>
+    <p>Mar y clima: Open-Meteo. Temperatura normal del mar: NOAA. Mapa y ríos: colaboradores de OpenStreetMap.</p>
+  </div>
+</footer>
+</div>
+
+<!-- Se esconde en la portada, que ya tiene su botón, y cuando hay un lugar marcado -->
 <button type="button" class="flotante" id="flotante" hidden><svg class="icono" aria-hidden="true"><use href="#i-dedo"></use></svg>Reportar calle</button>
 
 <!--
@@ -459,23 +476,6 @@
 
 <!-- Mensajes cortos, por ejemplo: "ya se envió tu reporte guardado" -->
 <p class="globo" id="globo" role="status" hidden></p>
-
-<footer class="pie">
-  <svg class="borde-olas" aria-hidden="true"><use href="#d-olas"></use></svg>
-  <div class="ancho">
-    <p class="pie-aviso"><strong>Las alertas de esta página son orientativas.</strong> No reemplazan los avisos oficiales de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.</p>
-    <ul class="pie-enlaces">
-      <li><a href="https://www.inamhi.gob.ec" target="_blank" rel="noopener">INAMHI: lluvias</a></li>
-      <li><a href="https://www.inocar.mil.ec" target="_blank" rel="noopener">INOCAR: mar y mareas</a></li>
-      <li><a href="https://www.gestionderiesgos.gob.ec" target="_blank" rel="noopener">Gestión de Riesgos</a></li>
-      <li><a href="https://www.ecu911.gob.ec" target="_blank" rel="noopener">ECU 911</a></li>
-    </ul>
-    <p><a class="pie-proyecto" href="landing.html">Conoce el proyecto y cómo ayudar</a></p>
-    <p>Página comunitaria, gratuita y sin anuncios. Para reportar no pedimos tu nombre ni tu teléfono. No usamos rastreadores. <span id="manual-fecha"></span></p>
-    <p>Mar y clima: Open-Meteo. Temperatura normal del mar: NOAA. Mapa y ríos: colaboradores de OpenStreetMap.</p>
-  </div>
-</footer>
-</div>
 
 </body>
 </html>

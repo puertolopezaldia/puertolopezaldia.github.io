@@ -101,7 +101,7 @@ Sin la segunda, el enlace que reciben los moderadores puede no abrir el panel.
    ```
 
 4. Guarda el cambio y espera 2 minutos. Al recargar la página, el aviso amarillo de demostración debe desaparecer.
-5. Haz un reporte de prueba y míralo desde otro celular. Quítalo después desde el panel, con el botón **Falso** (paso 6).
+5. Haz un reporte de prueba: toca una calle en el mapa, toca **Reportar esta calle** y contesta las preguntas. Míralo desde otro celular. Quítalo después desde el panel, con el botón **Falso** (paso 6).
 
 ### Por qué una clave es pública y la otra no
 
@@ -145,7 +145,7 @@ Después pasa a la pestaña **Variables**, toca **New repository variable** y cr
 
 ### 4.3 Probar
 
-1. En tu celular, abre la página, baja a «Recibe las alertas en este celular» y toca **Activar alertas**. En iPhone, primero ponla en la pantalla de inicio: la página explica cómo.
+1. En tu celular, abre la página, toca **Recibir las alertas** y después **Activar alertas**. En iPhone, primero ponla en la pantalla de inicio: la página explica cómo.
 2. En GitHub, toca **Actions** (arriba) > **Alertas** (izquierda) > **Run workflow**.
 3. Marca la casilla **Enviar solo un mensaje de prueba…** y toca el botón verde **Run workflow**.
 4. En 1 o 2 minutos debe llegarte «Prueba de alertas». La prueba llega a **todos** los que activaron las alertas: hazla antes de compartir la página.
@@ -295,7 +295,7 @@ Para saber `lat` y `lon`: en Google Maps, mantén presionado el lugar. Salen dos
 
 ## 8. Activar y desactivar el modo emergencia
 
-Al activarlo aparece arriba una sección roja con tu mensaje, los albergues, las calles sin paso y el botón del 911.
+Al activarlo, la portada se achica y aparece arriba una sección roja con tu mensaje, los albergues, las calles sin paso y el botón del 911.
 
 ### Desde el panel (lo normal)
 
@@ -378,11 +378,12 @@ Si escribes mal un umbral (por ejemplo, `25` en lugar de `2.5`), la página usa 
 
 La página solo ayuda si la gente ya la tiene en el celular **antes** de la emergencia.
 
-- **Canal de WhatsApp:** crea uno y publica cada mañana el resumen. En la página, el botón **Compartir por WhatsApp** ya lo escribe con el mar, la lluvia y las calles sin paso.
+- **Canal de WhatsApp:** crea uno y publica cada mañana el resumen. En la página, el botón verde **Compartir** ya lo escribe con el mar, la lluvia y las calles sin paso.
 - **Asociación de pescadores:** es el mejor comienzo, porque miran el mar todos los días. Muéstrales la sección «El mar» y ayúdales a activar las alertas ahí mismo.
 - **Radio local:** pide que lean los niveles en el noticiero. Un guion de 15 segundos: «Hoy el mar está en nivel ___, con olas de hasta ___ metros. La lluvia está en nivel ___. Más información en ___».
 - **Negocios:** invítalos a inscribirse gratis en el directorio y a pegar un cartel con el código QR. Para crearlo, abre la página en Chrome en la computadora, haz clic derecho y elige **Crear código QR para esta página**.
 - **Mercado, malecón, centro de salud y escuelas:** ayuda a cada persona a poner la página en su pantalla de inicio. Toma un minuto.
+- **Enséñales a reportar:** se toca la calle en el mapa y se contestan tres preguntas. No hace falta estar en el lugar, ni dar el nombre.
 
 Para presentar el proyecto a autoridades y medios usa TU-DIRECCIÓN`landing.html`. Antes, escribe ahí cómo contactarlos: abre `landing.html` y busca la palabra `CONTACTO`.
 
@@ -442,8 +443,11 @@ No hay nada que compilar: HTML, CSS y JavaScript, tal como están.
 | `js/config.js` | Claves públicas y coordenadas |
 | `js/niveles.js` | La regla de niveles. La usan la página **y** las alertas |
 | `js/ayudas.js` | Funciones que comparten la página y el panel |
+| `js/escena.js` | La bahía de la portada: el cielo, el sol, la luna y las olas según la hora y los datos |
+| `js/figuras.js` | Los dibujos que comparan la ola con una persona y la lluvia con baldes |
 | `datos.json` | La información que se escribe a mano |
 | `rios.json` | Copia de respaldo de los ríos, por si OpenStreetMap no responde |
+| `calles.json` | Los nombres de las calles, para proponer el nombre al reportar. Salen de OpenStreetMap |
 | `supabase.sql` | La base de datos: tablas, candados y fotos |
 | `sw.js` | Abrir sin conexión y mostrar las alertas |
 | `scripts/alertas.mjs`, `.github/workflows/alertas.yml` | Las alertas automáticas |
@@ -480,6 +484,9 @@ Reglas que hay que cuidar:
 - **Todo texto de afuera** (vecinos, `datos.json`, internet) se muestra con `crear()` o `textContent`. Nunca con `innerHTML`.
 - **Para pedir datos** usa `pedir()`, de `js/ayudas.js`. Pone un tiempo máximo y evita que el navegador responda con datos viejos como si fueran de ahora.
 - **Si agregas o renombras un archivo** de la página, corrige las listas de `sw.js` y sube su `VERSION`.
+- **Para animar algo** cambia solo `transform` y `opacity`: lo demás obliga al celular a redibujar todo y gasta batería. Ponlo dentro de `prefers-reduced-motion: no-preference`, para respetar a quien pidió menos movimiento.
+- **El mar de la portada nunca es necesario.** Si el celular no puede con él, queda uno sencillo. Ningún dato debe verse solo ahí.
+- **Los cinco pasos para reportar** están en `index.html` y su orden en `js/app.js`, parte 9. Una sola pregunta por pantalla.
 - **Si la página habla con un sitio nuevo**, agrégalo en la etiqueta `Content-Security-Policy` de `index.html`.
 - **La zona permitida** para reportar está en dos lugares: `ZONA` en `js/config.js` y la tabla `reportes` en `supabase.sql`. Deben coincidir.
 - **Los tres consejos para pescadores** están en `js/niveles.js` y en `landing.html`.

@@ -522,13 +522,16 @@
       return;
     }
     const L = window.L, z = C.ZONA;
+    const conMovimiento = !matchMedia("(prefers-reduced-motion: reduce)").matches;     // lo pide quien se marea
     lienzo.replaceChildren();
     mapa = L.map(lienzo, {
       center: [C.CENTRO.lat, C.CENTRO.lon], zoom: C.ZOOM, minZoom: 11, maxZoom: 18,
       maxBounds: L.latLngBounds([z.sur, z.oeste], [z.norte, z.este]).pad(0.25),
-      scrollWheelZoom: false, zoomControl: false
+      scrollWheelZoom: false, zoomControl: false,
+      zoomAnimation: conMovimiento, fadeAnimation: conMovimiento, inertia: conMovimiento
     });
     L.control.zoom({ zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
+    mapa.createPane("pulsos").style.zIndex = 350;            // debajo de los puntos de los reportes
     mapa.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     // crossOrigin permite guardar los mosaicos sin llenar la memoria del celular
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -545,6 +548,7 @@
         if (ver) capa.addTo(mapa); else capa.remove();
       });
     }
+    mapa.on("zoomstart zoomend", (e) => { acercandose = e.type === "zoomstart"; });
     mapa.on("click", (e) => ponerLugar(e.latlng.lat, e.latlng.lng));
     mapa.on("popupopen popupclose", (e) => lienzo.classList.toggle("con-ventana", e.type === "popupopen"));
     // Con el teclado: las flechas mueven el mapa y Enter marca el centro
@@ -558,6 +562,14 @@
     pintarAlbergues();
     pintarMarcas();
     cargarRios();
+  }
+
+  // Lleva el mapa a un punto de una sola vez. Leaflet no puede hacerlo mientras se está
+  // acercando: volvería a donde iba. Entonces se espera a que termine, un cuarto de segundo.
+  let acercandose = false;
+  function llevarMapa(lat, lon, zoom, despues) {
+    const ir = () => { mapa.setView([lat, lon], zoom, { animate: false }); if (despues) despues(); };
+    if (acercandose) mapa.once("zoomend", ir); else ir();
   }
 
   // Al aparecer en la pantalla, el mapa se acerca al pueblo: de lejos no se ven las calles
@@ -576,7 +588,7 @@
     const pedido = new URLSearchParams(location.search);
     const lat = Number(pedido.get("lat")), lon = Number(pedido.get("lon"));
     if (!pedido.has("lat") || !enLaZona(lat, lon)) return;
-    mapa.setView([lat, lon], 17, { animate: false });
+    llevarMapa(lat, lon, 17);
     window.L.circleMarker([lat, lon], { radius: 24, color: "#0b4f6c", weight: 4, fill: false, interactive: false }).addTo(mapa);
   }
 
@@ -626,12 +638,21 @@
       if (!tipo) continue;
       const opciones = { color: "#1f8fd6", weight: tipo.grosor, dashArray: tipo.rayas, interactive: false };
       L.polyline(t.puntos, opciones).addTo(capas.rios);
-      // Una línea ancha e invisible encima, para poder tocarla con el dedo
-      L.polyline(t.puntos, { color: "#1f8fd6", weight: 22, opacity: 0, bubblingMouseEvents: false, className: "rio-toque" })
-        .bindPopup(crear("div", { class: "ventana" },
-          crear("p", { class: "ventana-titulo" }, t.nombre || tipo.nombre + " sin nombre en el mapa"),
-          t.nombre && crear("p", null, tipo.nombre)))
-        .addTo(capas.rios);
+      // Una línea ancha e invisible encima, para poder tocarla con el dedo. Dice el nombre y deja
+      // reportar ahí mismo: las calles que se inundan son las que están junto a los ríos.
+      const toque = L.polyline(t.puntos, { color: "#1f8fd6", weight: 18, opacity: 0, bubblingMouseEvents: false, className: "rio-toque" });
+      toque.bindPopup(crear("div", { class: "ventana" },
+        crear("p", { class: "ventana-titulo" }, t.nombre || tipo.nombre + " sin nombre en el mapa"),
+        t.nombre && crear("p", null, tipo.nombre),
+        crear("button", {
+          type: "button", class: "boton boton-coral ventana-reportar",
+          onclick: (e) => {
+            e.stopPropagation();                             // para que el mapa no crea que tocaron otro lugar
+            const { lat, lng } = toque.getPopup().getLatLng();
+            mapa.closePopup();
+            ponerLugar(lat, lng);
+          }
+        }, "Reportar este lugar"))).addTo(capas.rios);
     }
     nota.textContent = tramos.length + (tramos.length === 1 ? " tramo de río o quebrada" : " tramos de ríos y quebradas") + " en el mapa" + detalle + ".";
   }
@@ -874,8 +895,8 @@
     marcas.clear();
     // De la más leve a la más grave, para que las rojas queden encima
     for (const r of [...estado.reportes].sort((a, b) => a.gravedad - b.gravedad)) {
-      if (Date.now() - new Date(r.creado) < RECIENTE) window.L.circleMarker([r.lat, r.lon], {
-        radius: 20, stroke: false, fillColor: GRAVEDAD[r.gravedad].color, fillOpacity: .5, interactive: false, className: "marca-pulso"
+      if (Date.now() - new Date(r.creado) < RECIENTE) window.L.marker([r.lat, r.lon], {
+        icon: window.L.divIcon({ className: "marca-pulso pulso-" + r.gravedad, html: "", iconSize: [40, 40] }), pane: "pulsos", interactive: false, keyboard: false
       }).addTo(capas.reportes);
       const marca = window.L.circleMarker([r.lat, r.lon], {
         radius: 11, color: "#fff", weight: 3, fillColor: GRAVEDAD[r.gravedad].color, fillOpacity: 1,
@@ -894,8 +915,7 @@
     const pastilla = document.querySelector('[data-capa="reportes"]');
     if (pastilla.getAttribute("aria-pressed") !== "true") pastilla.click();
     $("lienzo").scrollIntoView({ block: "start" });
-    mapa.setView([r.lat, r.lon], Math.max(mapa.getZoom(), 16), { animate: false });
-    marca.openPopup();
+    llevarMapa(r.lat, r.lon, Math.max(mapa.getZoom(), 16), () => marca.openPopup());
   }
 
   function botonesVoto(r, mensaje) {
@@ -1029,8 +1049,10 @@
 
   // Los celulares viejos no conocen <dialog>: ahí la ventana se muestra igual, solo con los estilos
   const abierta = () => ventana.hasAttribute("open");
-  function abrirVentana() {
+  let quienAbrio = null;
+  function abrirVentana(evento) {
     if (abierta()) return;
+    quienAbrio = evento.currentTarget;
     if (paso === "fin") paso = 1;
     decir("mensaje-reporte");
     $("ficha-lugar").hidden = true;
@@ -1061,6 +1083,7 @@
     pintarGuia();
     actualizarFlotante();
     if (alCerrar) requestAnimationFrame(alCerrar);
+    else quienAbrio.focus({ preventScroll: true });          // el cursor vuelve al botón que se tocó
     alCerrar = null;
   }
 
@@ -1080,10 +1103,10 @@
   function acercarAlPueblo() {
     if (!mapa) return;
     mapa.invalidateSize({ animate: false });
-    if (mapa.getZoom() < CERCA) mapa.setView([C.CENTRO.lat, C.CENTRO.lon], CERCA, { animate: false });
+    if (mapa.getZoom() < CERCA) llevarMapa(C.CENTRO.lat, C.CENTRO.lon, CERCA);
   }
   function centrarPin() {
-    if (mapa && lugar) mapa.setView([lugar.lat, lugar.lon], Math.max(mapa.getZoom(), CERCA), { animate: false });
+    if (mapa && lugar) llevarMapa(lugar.lat, lugar.lon, Math.max(mapa.getZoom(), CERCA));
   }
 
   function dibujoDelPin() {
@@ -1563,9 +1586,10 @@
   }
 
   // Los de datos.json más los que aprobaron los moderadores, por orden alfabético
+  const enOrden = new Intl.Collator("es");
   const todosLosNegocios = () => [...listaManual("directorio"), ...estado.negocios]
     .filter((n) => n && n.nombre)
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    .sort((a, b) => enOrden.compare(a.nombre, b.nombre));
 
   function pintarDirectorio() {
     const negocios = todosLosNegocios();
@@ -1900,7 +1924,10 @@
     actualizarFlotante();
   });
   vigia.observe($("portada-reportar"));
-  vigia.observe(formulario);
+
+  // Lo que está fuera de la pantalla no se anima: ahorra batería
+  const vigiaFuera = new IntersectionObserver((lista) => { for (const f of lista) f.target.classList.toggle("fuera", !f.isIntersecting); }, { rootMargin: "80px" });
+  for (const el of document.querySelectorAll(".portada, .seccion, .pie")) vigiaFuera.observe(el);
 
   // El menú marca la sección que se está viendo
   const enlacesMenu = [...document.querySelectorAll(".menu a[href^='#']")];

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { simular, revisarConsola, leerJSON, RAIZ } from "./ayudas.mjs";
+import { simular, revisarConsola, leerJSON, pasoActual, siguiente, RAIZ } from "./ayudas.mjs";
 import { crearSupabase } from "./supabase-falso.mjs";
 import { crearFoto } from "./fotos.mjs";
 
@@ -21,11 +21,12 @@ const MODOS = {
   escritorio: { viewport: { width: 1280, height: 900 } }
 };
 const NOMBRES = {
-  "01-portada": "Portada", "02-emergencia": "Modo emergencia", "03-mapa": "Mapa", "04-reportar": "Reportar una calle",
-  "05-reportes": "Reportes recientes", "06-mar": "El mar", "07-clima": "El clima", "08-alertas": "Alertas",
-  "09-servicios": "Servicios", "10-directorio": "Directorio", "11-turismo": "Para visitar", "12-pie": "Pie de página",
-  "13-panel-entrada": "Panel: entrada", "14-panel-reportes": "Panel: reportes", "15-panel-negocios": "Panel: negocios",
-  "16-panel-emergencia": "Panel: modo emergencia", "17-presentacion": "Presentación (landing.html)"
+  "01-portada": "Portada", "02-emergencia": "Modo emergencia", "03-mapa": "Las calles", "04-tocar-el-mapa": "Reportar: se toca el mapa",
+  "05-que-calle": "Reportar: qué calle es", "06-que-pasa": "Reportar: qué pasa", "07-se-puede-pasar": "Reportar: si se puede pasar", "08-foto": "Reportar: la foto y el resumen",
+  "09-reportes": "Reportes recientes", "10-mar": "El mar", "11-clima": "El clima", "12-alertas": "Alertas",
+  "13-servicios": "Servicios", "14-directorio": "Directorio", "15-turismo": "Para visitar", "16-pie": "Pie de página",
+  "17-panel-entrada": "Panel: entrada", "18-panel-reportes": "Panel: reportes", "19-panel-negocios": "Panel: negocios",
+  "20-panel-emergencia": "Panel: modo emergencia", "21-presentacion": "Presentación (landing.html)"
 };
 
 // Enciende el servidor local, si no estaba encendido
@@ -38,6 +39,8 @@ if (!(await responde())) {
 
 async function tomarModo(navegador, modo, opciones) {
   fs.mkdirSync(path.join(DESTINO, modo), { recursive: true });
+  // Se quitan las capturas anteriores: así no queda ninguna de una sección que ya cambió de nombre
+  for (const vieja of fs.readdirSync(path.join(DESTINO, modo)).filter((f) => /^\d\d-.+\.jpg$/.test(f))) fs.unlinkSync(path.join(DESTINO, modo, vieja));
   // Con "menos movimiento" la página no se desliza sola mientras se toma la captura
   const contexto = await navegador.newContext({ baseURL: DIRECCION, locale: "es-EC", timezoneId: "America/Guayaquil", permissions: ["notifications"], reducedMotion: "reduce", ...opciones });
   const page = await contexto.newPage();
@@ -77,6 +80,8 @@ async function tomarModo(navegador, modo, opciones) {
     await page.locator("path.marca-reporte").first().waitFor();
     await page.locator("#activar-alertas").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    // La bahía tarda un poco en pintarse. Sin tarjeta gráfica queda el mar sencillo, y también sirve
+    await page.locator("#escena.con-mar").waitFor({ timeout: 8000 }).catch(() => {});
   };
   await abrir();
   await guardar("01-portada");
@@ -91,25 +96,38 @@ async function tomarModo(navegador, modo, opciones) {
     await page.setViewportSize({ width: opciones.viewport.width, height: 3000 });
   };
   await despejar();
-  await guardar("03-mapa", ".calles-mapa");
-  await guardar("05-reportes", "#calles");
-  await guardar("06-mar", "#mar");
-  await guardar("07-clima", "#clima");
-  await guardar("08-alertas", "#alertas");
-  await guardar("09-servicios", "#servicios");
+  await guardar("03-mapa", "#mapa");
+  await guardar("09-reportes", "#calles");
+  await guardar("10-mar", "#mar");
+  await guardar("11-clima", "#clima");
+  await guardar("12-alertas", "#alertas");
+  await guardar("13-servicios", "#servicios");
   await page.locator("#inscribir > summary").click();
-  await guardar("10-directorio", "#directorio");
-  await guardar("11-turismo", "#turismo");
-  await guardar("12-pie", "footer");
+  await guardar("14-directorio", "#directorio");
+  await guardar("15-turismo", "#turismo");
+  await guardar("16-pie", "footer");
 
-  // El formulario a medio llenar
-  await page.locator("#lienzo").click({ position: { x: 90, y: 300 } });
+  // Reportar una calle: se toca el mapa y se contesta una pregunta por pantalla
+  await abrir();
+  await page.locator("#lienzo").click({ position: { x: 60, y: 250 } });
+  await page.locator("#ficha-lugar").waitFor();
+  await page.locator("#mapa-casa").evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await guardar("04-tocar-el-mapa");
+  await page.getByRole("button", { name: "Reportar esta calle" }).click();
+  await pasoActual(page, 2);
   await page.getByLabel("Calle o referencia").fill("Calle de prueba, frente al parque");
+  await guardar("05-que-calle");
+  await siguiente(page);
+  await pasoActual(page, 3);
+  await guardar("06-que-pasa");
   await page.locator(".opcion", { hasText: "Inundada" }).click();
+  await pasoActual(page, 4);
+  await guardar("07-se-puede-pasar");
   await page.locator(".gravedad", { hasText: "No se puede" }).click();
+  await pasoActual(page, 5);
   await page.locator("#foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: foto });
   await page.locator("#vista-previa").waitFor();
-  await guardar("04-reportar", "#reportar");
+  await guardar("08-foto");
 
   // La emergencia
   await bd.exec("update public.emergencia set activa = true, titulo = 'Emergencia de prueba', mensaje = 'Este es un mensaje de prueba. Aquí se dice qué pasa, qué hacer y a dónde ir.'");
@@ -122,22 +140,22 @@ async function tomarModo(navegador, modo, opciones) {
   await page.setViewportSize(opciones.viewport);
   await page.goto("moderar.html");
   await page.locator("#form-entrar").waitFor();
-  await guardar("13-panel-entrada");
+  await guardar("17-panel-entrada");
   await page.goto("about:blank");
   await page.goto("moderar.html#access_token=token-moderadora&expires_in=3600&refresh_token=renovar-moderadora");
   await page.locator("#lista-reportes img").waitFor();
-  await guardar("14-panel-reportes", "#panel");
+  await guardar("18-panel-reportes", "#panel");
   await page.locator('[data-vista="negocios"]').click();
-  await guardar("15-panel-negocios");
+  await guardar("19-panel-negocios");
   await page.locator('[data-vista="emergencia"]').click();
   await page.locator("#emergencia-titulo").fill("Emergencia de prueba");
   await page.locator("#emergencia-mensaje").fill("Este es un mensaje de prueba.");
-  await guardar("16-panel-emergencia", "#panel");
+  await guardar("20-panel-emergencia", "#panel");
 
   // La presentación
   await page.goto("landing.html");
   await page.evaluate(() => document.fonts.ready);
-  await guardar("17-presentacion", "body");
+  await guardar("21-presentacion", "body");
 
   revisarConsola(s);
   await contexto.close();

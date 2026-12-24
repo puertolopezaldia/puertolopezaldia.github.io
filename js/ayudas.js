@@ -206,13 +206,19 @@ window.Ayudas = (function () {
     return dias === 1 ? "hace 1 día" : "hace " + dias + " días";
   }
 
-  // 2.3 → "2,3"
-  function numero(valor, decimales) {
-    return valor.toLocaleString("es-EC", { minimumFractionDigits: decimales || 0, maximumFractionDigits: decimales || 0 });
+  // Es lo mismo que toLocaleString("es-EC"), pero cada formato se prepara una sola vez:
+  // los gráficos escriben cientos de números y en un celular sencillo se notaba la demora.
+  const formatos = new Map();
+  function conComa(valor, minimo, maximo) {
+    const clave = minimo + "-" + maximo;
+    if (!formatos.has(clave)) formatos.set(clave, new Intl.NumberFormat("es-EC", { minimumFractionDigits: minimo, maximumFractionDigits: maximo }));
+    return formatos.get(clave).format(valor);
   }
+  // 2.3 → "2,3"
+  const numero = (valor, decimales) => conComa(valor, decimales || 0, decimales || 0);
   // \u00a0 es un espacio que no deja separar el número de su unidad en dos renglones
   const metros = (v) => numero(v, 1) + "\u00a0m";
-  const milimetros = (v) => v.toLocaleString("es-EC", { maximumFractionDigits: v < 10 ? 1 : 0 }) + "\u00a0mm";
+  const milimetros = (v) => conComa(v, 0, v < 10 ? 1 : 0) + "\u00a0mm";
   const grados = (v, dec) => numero(v, dec || 0) + "\u00a0°C";
 
   /* ========== 4. HABLAR CON SUPABASE ========== */

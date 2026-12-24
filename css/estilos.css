@@ -67,7 +67,6 @@
   --cielo-bajo: #bfe4e4;
   --mar-hondo: #0a506b;
   --mar-claro: #3aa3a8;
-  --luz: #fff3d2;
   --arena-escena: #e2c796;
   --cerro-lejos: #2b6f80;
   --cerro-cerca: #174f5c;
@@ -235,6 +234,7 @@ button { font: inherit; }
 /* El punto es verde solo cuando los datos son de ahora */
 .estado-datos::before { content: ""; position: absolute; left: 1px; top: .42em; width: 11px; height: 11px; border-radius: 50%; background: #ffcf70; }
 .estado-datos.al-dia::before { background: #5fe39a; }
+.estado-datos.al-dia::after { content: ""; position: absolute; left: 1px; top: .42em; width: 11px; height: 11px; border-radius: 50%; background: #5fe39a; opacity: 0; }
 .portada-datos { grid-row: 3; }
 .escena-leyenda {
   position: relative; width: fit-content; margin-bottom: 12px; padding: 7px 14px 7px 40px; border-radius: 16px;
@@ -296,7 +296,7 @@ button { font: inherit; }
 
 /* La escena: el mar pintado y, encima, cerros, aves y botes */
 .escena { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.escena-lienzo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease-out; }
+.escena-lienzo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; }
 .escena.con-mar .escena-lienzo { opacity: 1; }
 .bote, .ave { z-index: 2; }
 /* Debajo, un cielo y un mar de colores: es lo que se ve si el celular no puede pintar la escena */
@@ -431,8 +431,8 @@ button { font: inherit; }
 .mapa.leaflet-container .leaflet-control-attribution a, .mapa.leaflet-container .leaflet-bar a { color: #0b4f6c; }
 .mapa.leaflet-container .leaflet-popup-content-wrapper, .mapa.leaflet-container .leaflet-popup-tip { background: var(--tarjeta); color: var(--texto); }
 .mapa.leaflet-container .leaflet-popup-content-wrapper { border-radius: 20px; }
-/* La ventana nunca es más alta que el mapa: si no cabe, se desliza por dentro */
-.mapa.leaflet-container .leaflet-popup-content { max-height: calc(var(--alto-mapa) - 84px); margin: 16px 18px; overflow-y: auto; font-size: 1rem; line-height: 1.4; }
+/* La ventana nunca es más grande que el mapa: si no cabe, se desliza por dentro */
+.mapa.leaflet-container .leaflet-popup-content { max-width: calc(100vw - 92px); max-height: calc(var(--alto-mapa) - 84px); margin: 16px 18px; overflow-y: auto; font-size: 1rem; line-height: 1.4; }
 /* Los botones de acercar se apartan mientras hay una ventana abierta, para no taparla */
 .mapa.con-ventana .leaflet-control-zoom { visibility: hidden; }
 .mapa.leaflet-container .leaflet-popup-content p { margin: 0; }
@@ -458,9 +458,16 @@ button { font: inherit; }
 .bola[data-gravedad="1"] { background: var(--verde); }
 .bola[data-gravedad="2"] { background: var(--amarillo); }
 .bola[data-gravedad="3"] { background: var(--rojo); }
+.ventana-reportar { margin-top: 8px; }
 .ventana-gravedad { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .ventana-cuando { color: var(--suave); }
-.ventana-foto { display: block; width: 100%; height: 170px; object-fit: cover; border-radius: 12px; background: var(--gris-fondo); }
+.ventana-foto { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 12px; background: var(--gris-fondo); }
+
+/* Los reportes de las últimas tres horas laten: un círculo que crece y se borra, debajo del punto */
+.marca-pulso::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--borde-campo); opacity: 0; }
+.pulso-1::before { background: var(--verde); }
+.pulso-2::before { background: var(--amarillo); }
+.pulso-3::before { background: var(--rojo); }
 
 /* El pin coral y la onda que sale al tocar */
 .pin svg { position: relative; z-index: 1; display: block; width: 34px; height: 46px; filter: drop-shadow(0 3px 4px rgb(3 30 44 / .4)); }
@@ -494,6 +501,9 @@ button { font: inherit; }
   width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0;
   border: 0; background: var(--fondo); color: var(--texto); overflow: hidden;
 }
+/* Los navegadores que no conocen <dialog> también deben esconderla y ponerla encima de todo */
+.reportar-ventana:not([open]) { display: none; }
+.reportar-ventana[open] { display: block; position: fixed; inset: 0; z-index: 2000; }
 .reportar-ventana::backdrop { background: rgb(4 28 41 / .72); }
 .reportar { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100%; }
 /* En el primer paso manda el mapa; después, la pregunta */
@@ -517,7 +527,7 @@ button { font: inherit; }
 .reportar[data-paso="fin"] { grid-template-rows: auto minmax(0, 1fr) auto; }
 .reportar[data-paso="fin"] .reportar-mapa { display: none; }
 
-.reportar-cuerpo { min-height: 0; padding: 18px 18px 8px; overflow-y: auto; overscroll-behavior: contain; }
+.reportar-cuerpo { min-height: 0; padding: 18px 18px 8px; overflow: hidden auto; overscroll-behavior: contain; }
 .reportar[data-paso="1"] .reportar-cuerpo { padding-bottom: 0; }
 .paso-titulo { font-size: 1.75rem; font-weight: 850; letter-spacing: -.03em; line-height: 1.1; }
 .paso-titulo:focus { outline: none; }
@@ -652,7 +662,8 @@ legend { padding: 0; }
 .reporte-mini { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 14px; background: var(--gris-fondo); }
 .votos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .reporte .votos { padding: 4px 16px 16px 22px; }
-.ventana .votos { margin-top: 6px; }
+/* En la ventana del mapa los botones quedan siempre a la vista, aunque haya que deslizar lo demás */
+.ventana .votos { position: sticky; bottom: 0; z-index: 1; margin-top: 2px; padding-top: 6px; background: var(--tarjeta); }
 .boton-voto {
   min-height: 46px; padding: 7px 16px; border: 2px solid var(--borde-campo); border-radius: 999px;
   background: transparent; color: var(--texto); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; touch-action: manipulation;
@@ -1033,6 +1044,7 @@ legend { padding: 0; }
 
   .boton, .boton-redondo, .pastilla, .flotante, .boton-voto, .indicador, .opcion span, .gravedad span { transition: transform .2s var(--curva), background-color .2s, border-color .2s, color .2s, filter .2s; }
   .menu ul::before { transition: transform .45s var(--curva), width .45s var(--curva); }
+  .escena-lienzo { transition: opacity 1.2s ease-out; }
 
   /* Al abrir la página */
   .portada-texto > *, .portada-datos > * { animation: subir .8s var(--curva) both; }
@@ -1043,8 +1055,9 @@ legend { padding: 0; }
   .portada-datos > :nth-child(3) { animation-delay: .34s; }
   @keyframes subir { from { opacity: 0; transform: translateY(22px); } }
 
-  .estado-datos.al-dia::before { animation: latir 2.4s ease-out infinite; }
-  @keyframes latir { from { box-shadow: 0 0 0 0 rgb(95 227 154 / .7); } 70%, to { box-shadow: 0 0 0 11px rgb(95 227 154 / 0); } }
+  /* Solo se animan "transform" y "opacity": esas las mueve la tarjeta gráfica y casi no gastan */
+  .estado-datos.al-dia::after { animation: latir 2.4s ease-out infinite; }
+  @keyframes latir { from { opacity: .7; transform: none; } 70%, to { opacity: 0; transform: scale(3); } }
 
   .borde-olas, .ballena-mar { animation: deriva 26s linear infinite; }
   .ballena-mar-2 { animation-duration: 17s; animation-direction: reverse; }
@@ -1098,8 +1111,8 @@ legend { padding: 0; }
   @keyframes onda-pin { from { opacity: .95; transform: scale(.15); } to { opacity: 0; transform: scale(1.3); } }
   .ficha-lugar { animation: ficha-sube .45s .1s var(--curva) both; }
   @keyframes ficha-sube { from { opacity: 0; transform: translateY(40px); } }
-  .marca-pulso { transform-box: fill-box; transform-origin: center; animation: pulso 2.4s ease-out infinite; }
-  @keyframes pulso { from { opacity: .75; transform: scale(.5); } 80%, to { opacity: 0; transform: scale(1.9); } }
+  .marca-pulso::before { animation: pulso 2.4s ease-out infinite; }
+  @keyframes pulso { from { opacity: .45; transform: scale(.5); } 80%, to { opacity: 0; transform: scale(1.9); } }
 
   .reportar-ventana[open] { animation: ventana-sube .42s var(--curva); }
   .reportar-ventana[open]::backdrop { animation: aparecer .3s; }
@@ -1117,6 +1130,10 @@ legend { padding: 0; }
   .globo { animation: ficha-sube .4s var(--curva); }
 
   .fig-crece, .balde-agua { transition: transform .5s var(--curva); }
+
+  /* js/app.js pone "fuera" en las partes que no se ven: ahí las animaciones se detienen y no gastan batería */
+  .fuera .ave, .fuera .ave svg, .fuera .escena-olas svg, .fuera .estado-datos::after, .fuera .como-dibujo *, .fuera .como-dibujo::after,
+  .fuera .guia-onda, .fuera .guia-dedo svg, .fuera .marca-pulso::before, .fuera .ballena-mar, .fuera .ballena-gotas path, .fuera .borde-olas { animation-play-state: paused; }
 
   /* Las secciones entran al bajar. Solo en los navegadores que lo hacen sin programas; en los demás ya están ahí. */
   @supports (animation-timeline: view()) {

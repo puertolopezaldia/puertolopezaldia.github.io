@@ -1,5 +1,5 @@
 // Fase B: reportes, fotos, votos y directorio (demostración y Supabase)
-import { test, expect, AHORA, leerJSON, textosConPocoContraste, controlesChicos } from "./ayudas.mjs";
+import { test, expect, AHORA, leerJSON, textosConPocoContraste, controlesChicos, llenar, enviar, siguiente, pasoActual, cerrarVentana } from "./ayudas.mjs";
 import { crearFoto, conDatosOcultos, tieneDatosOcultos, medidas } from "./fotos.mjs";
 
 const TRAMPA_CODIGO = "<img src=x onerror=alert(1)>";
@@ -8,17 +8,7 @@ const filas = (page) => page.locator("#reportes-lista .reporte");
 const marcas = (page) => page.locator("path.marca-reporte");
 const listo = (page) => expect(page.locator("#nota-rios")).toContainText("tramos");
 
-// Llena el formulario como lo haría un vecino. Lo que se pase en "datos" cambia lo normal.
-async function llenar(page, datos = {}) {
-  const d = { lugar: { x: 60, y: 330 }, calle: "Calle de prueba, frente al parque", tipo: "Inundada", gravedad: "No se puede", ...datos };
-  if (d.lugar) { await page.locator("#lienzo").click({ position: d.lugar }); await expect(page.locator(".pin")).toBeVisible(); }
-  if (d.calle) await page.getByLabel("Calle o referencia").fill(d.calle);
-  if (d.tipo) await page.locator(".opcion", { hasText: d.tipo }).click();
-  if (d.gravedad) await page.locator(".gravedad", { hasText: d.gravedad }).click();
-  if (d.detalle) await page.locator("#detalle").fill(d.detalle);
-  if (d.foto) { await page.locator("#foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: d.foto }); await expect(page.locator("#vista-previa")).toBeVisible(); }
-}
-const enviar = (page) => page.getByRole("button", { name: "Enviar reporte" }).click();
+const abrirDesdeArriba = (page) => page.getByRole("button", { name: "Reportar una calle" }).click();
 
 test("demostración: un reporte con foto de 2400 px aparece en la lista y en el mapa", async ({ page, abrir }) => {
   const foto = conDatosOcultos(await crearFoto(page, 2400, 1800, 0.35));
@@ -36,9 +26,15 @@ test("demostración: un reporte con foto de 2400 px aparece en la lista y en el 
   await expect(marcas(page)).toHaveAttribute("fill", "#d7263d");
   expect(await filas(page).locator("img").evaluate((i) => i.decode().then(() => [i.naturalWidth, i.naturalHeight]))).toEqual([120, 160]);
 
-  // Al tocar la lista, el mapa abre la ventana con todo
-  await filas(page).locator(".reporte-abrir").click();
+  // "Ver en el mapa" cierra el formulario y abre el reporte nuevo. Al tocar la lista pasa lo mismo.
   const ventana = page.locator(".leaflet-popup .ventana");
+  await page.clock.setSystemTime(new Date(AHORA));      // el reloj camina: Leaflet lo necesita para mover el mapa
+  await page.getByRole("button", { name: "Ver en el mapa" }).click();
+  await expect(page.locator("#reportar-ventana")).toBeHidden();
+  await expect(ventana).toContainText("Agua hasta la rodilla (de prueba).");
+  await page.locator(".leaflet-popup-close-button").click();
+  await expect(ventana).toHaveCount(0);
+  await filas(page).locator(".reporte-abrir").click();
   await expect(ventana).toContainText("Agua hasta la rodilla (de prueba).");
   await expect(ventana.locator(".ventana-foto")).toBeVisible();
   await expect(ventana.getByRole("button", { name: "Sigue así" })).toBeVisible();
@@ -103,6 +99,7 @@ test("una calle con código se ve como texto y nunca se ejecuta", async ({ page,
   await expect(page.locator(".ventana")).toContainText(TRAMPA_CODIGO);
 
   // También si lo escribe un vecino en el formulario
+  await page.keyboard.press("Escape");
   await llenar(page, { calle: TRAMPA_CODIGO, detalle: TRAMPA_CODIGO });
   await enviar(page);
   await expect(filas(page)).toHaveCount(2);
@@ -155,7 +152,8 @@ test("se vota desde la ventana del mapa y un reporte con 3 'ya está bien' de m�
   await expect(filas(page).locator(".votos-mensaje")).toHaveText("Gracias por avisar");
   await page.waitForTimeout(500);                       // si el mapa creyera que lo tocaron a él, cerraría la ventana en 200 ms
   await expect(page.locator(".ventana .votos-mensaje")).toHaveText("Gracias por avisar");
-  await expect(page.locator("#lugar-texto")).toHaveText("Toca el mapa para marcar el lugar.");
+  await expect(page.locator(".pin")).toHaveCount(0);     // ni marcaría un lugar para reportar
+  await expect(page.locator("#ficha-lugar")).toBeHidden();
   await page.reload();
   await expect(page.locator("#reportes-lista")).toHaveText("No hay calles reportadas en los últimos 7 días.");
   await expect(marcas(page)).toHaveCount(0);
@@ -187,26 +185,35 @@ test("la ventana del reporte se ve completa, también en un celular chico", asyn
   await expect(page.locator(".leaflet-control-zoom")).toBeVisible();
 });
 
-test("si falta algo, lo dice junto a cada paso y no envía", async ({ page, abrir, supabase }) => {
+test("si falta algo, cada paso lo dice y no deja seguir", async ({ page, abrir, supabase }) => {
   await abrir({ supabase }); await listo(page);
-  await enviar(page);
-  await expect(page.locator("#error-lugar")).toHaveText("Falta marcar el lugar en el mapa.");
-  await expect(page.locator("#error-calle")).toHaveText("Escribe la calle o una referencia.");
-  await expect(page.locator("#error-tipo")).toHaveText("Elige qué pasa.");
-  await expect(page.locator("#error-gravedad")).toHaveText("Elige si se puede pasar.");
-  await expect(mensaje(page)).toHaveText("Falta un dato: revisa lo que está en rojo.");
+  const error = (campo) => page.locator("#error-" + campo);
+  await abrirDesdeArriba(page); await pasoActual(page, 1);
+  await siguiente(page); await pasoActual(page, 1);
+  await expect(error("lugar")).toHaveText("Falta marcar el lugar en el mapa.");
   await expect(page.locator("#usar-ubicacion")).toBeFocused();
-  await llenar(page, { calle: "ab" });
-  await enviar(page);
-  await expect(page.locator("#error-lugar")).toBeHidden();
-  await expect(page.locator("#error-calle")).toBeVisible();
+  await page.locator("#lienzo").click({ position: { x: 60, y: 120 } });
+  await expect(error("lugar")).toBeHidden();
+  await siguiente(page); await pasoActual(page, 2);
+
+  await page.locator("#calle").fill("ab");
+  await siguiente(page); await pasoActual(page, 2);
+  await expect(error("calle")).toHaveText("Escribe la calle o una referencia.");
   await expect(page.locator("#calle")).toBeFocused();
-  // Al corregir cada dato se borra su mensaje, y al final también el de abajo
-  await expect(page.locator("#error-tipo")).toBeHidden();
-  await expect(page.locator("#error-gravedad")).toBeHidden();
-  await page.locator("#calle").fill("abc");
-  await expect(page.locator("#error-calle")).toBeHidden();
-  await expect(mensaje(page)).toBeEmpty();
+  await page.locator("#calle").fill("abc");               // al corregirlo, el mensaje se borra
+  await expect(error("calle")).toBeHidden();
+  await page.locator("#calle").press("Enter");            // "Enter" pasa al siguiente, no envía
+  await pasoActual(page, 3);
+
+  await siguiente(page); await pasoActual(page, 3);
+  await expect(error("tipo")).toHaveText("Elige qué pasa.");
+  await page.locator(".opcion", { hasText: "Lodo" }).click();
+  await expect(error("tipo")).toBeHidden(); await pasoActual(page, 4);
+
+  await siguiente(page); await pasoActual(page, 4);
+  await expect(error("gravedad")).toHaveText("Elige si se puede pasar.");
+  await page.locator(".gravedad", { hasText: "Con dificultad" }).click(); await pasoActual(page, 5);
+  await expect(page.locator("#resumen")).toHaveText("Lodo. Se pasa con dificultad. abc");
   expect(supabase.pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
 });
 
@@ -217,10 +224,12 @@ test("el campo trampa y la espera de 60 segundos frenan el abuso", async ({ page
   await enviar(page);
   await expect(mensaje(page)).toHaveText("Gracias. Tu reporte ya está en el mapa.");
   expect(supabase.pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
+  await cerrarVentana(page);
 
   await llenar(page); await enviar(page);
   await expect(filas(page)).toHaveCount(1);
-  await llenar(page, { calle: "Otra calle de prueba", lugar: { x: 60, y: 260 } }); await enviar(page);
+  await cerrarVentana(page);
+  await llenar(page, { calle: "Otra calle de prueba", lugar: { x: 60, y: 200 } }); await enviar(page);
   await expect(mensaje(page)).toHaveText("Espera 60 segundos para enviar otro reporte.");
   await expect(page.locator("#calle")).toHaveValue("Otra calle de prueba");
   await page.clock.setFixedTime(new Date(new Date(AHORA).getTime() + 61000));
@@ -232,6 +241,7 @@ test("mi ubicación marca el lugar en el mapa", async ({ page, context, abrir })
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -1.5602, longitude: -80.8101 });
   await abrir(); await listo(page);
+  await abrirDesdeArriba(page);
   await page.getByRole("button", { name: "Usar mi ubicación" }).click();
   await expect(page.locator("#lugar-texto")).toContainText("Lugar marcado");
   await expect(page.locator(".pin")).toBeVisible();
@@ -245,6 +255,7 @@ test("si estoy lejos de Puerto López, lo dice y no marca nada", async ({ page, 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -0.18, longitude: -78.47 });       // Quito
   await abrir(); await listo(page);
+  await abrirDesdeArriba(page);
   await page.getByRole("button", { name: "Usar mi ubicación" }).click();
   await expect(page.locator("#error-lugar")).toHaveText("Ese punto está fuera de la zona de Puerto López. Toca otro lugar del mapa.");
   await expect(page.locator(".pin")).toHaveCount(0);
@@ -253,6 +264,7 @@ test("si estoy lejos de Puerto López, lo dice y no marca nada", async ({ page, 
 test("sin permiso de ubicación dice qué hacer", async ({ page, abrir }) => {
   await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_, fallo) => fallo({ code: 1 }); });
   await abrir(); await listo(page);
+  await abrirDesdeArriba(page);
   await page.getByRole("button", { name: "Usar mi ubicación" }).click();
   await expect(page.locator("#error-lugar")).toHaveText("No diste permiso para usar tu ubicación. Toca el mapa para marcar el lugar.");
   await expect(page.locator("#usar-ubicacion")).toBeEnabled();
@@ -266,6 +278,7 @@ for (const [codigo, razon] of [[503, "El servicio no responde."], [429, "Hay dem
     supabase.fallar = (p) => (p.metodo === "POST" ? codigo : 0);
     await enviar(page);
     await expect(mensaje(page)).toHaveText(razon + " Tu reporte quedó guardado en este celular. Se enviará en unos minutos.");
+    await page.getByRole("button", { name: "Entendido" }).click();
     await expect(page.locator("#pendientes")).toContainText("Inundada: Calle de prueba, frente al parque");
     supabase.fallar = null;
     await page.getByRole("button", { name: "Enviar ahora" }).click();
@@ -316,6 +329,7 @@ test("si la foto que esperaba no se pudo subir, lo dice", async ({ page, abrir, 
   await llenar(page, { foto });
   await enviar(page);
   await expect(mensaje(page)).toContainText("quedó guardado en este celular");
+  await cerrarVentana(page);
   supabase.fallar = (p) => (p.ruta.startsWith("/storage") ? 400 : 0);
   await page.getByRole("button", { name: "Enviar ahora" }).click();
   await expect(page.locator("#globo")).toHaveText("Listo: ya se envió lo que tenías guardado (Calle de prueba, frente al parque). Alguna foto no se pudo subir.");
@@ -353,29 +367,35 @@ test("la foto se puede quitar, y un archivo que no es foto da un mensaje claro",
   const foto = await crearFoto(page, 600, 400);
   await abrir(); await listo(page);
   await expect(page.locator("#foto")).toHaveAttribute("capture", "environment");
+  await llenar(page);
   await page.locator("#foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: foto });
   await expect(page.locator("#vista-previa")).toBeVisible();
   await page.getByRole("button", { name: "Quitar foto" }).click();
   await expect(page.locator("#vista-previa")).toBeHidden();
   await page.locator("#foto").setInputFiles({ name: "nota.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no soy una foto") });
   await expect(page.locator("#error-foto")).toHaveText("No pudimos leer esa foto. Prueba con otra.");
-  await llenar(page); await enviar(page);
+  await enviar(page);
   await expect(filas(page)).toHaveCount(1);
   await expect(filas(page).locator("img")).toHaveCount(0);
 });
 
-test("el botón flotante lleva al mapa y se esconde al llegar al formulario", async ({ page, abrir }) => {
+test("el botón flotante abre el formulario con el mapa y no estorba donde ya hay otro igual", async ({ page, abrir }) => {
   await abrir(); await listo(page);
   const flotante = page.locator("#flotante");
-  if ((page.viewportSize().width) < 600) await expect(flotante).toBeVisible();
+  await expect(page.locator("#portada-reportar")).toBeInViewport();
+  await expect(flotante).toBeHidden();                    // arriba ya está "Reportar una calle"
   await page.locator("#servicios").scrollIntoViewIfNeeded();
   await expect(flotante).toBeVisible();
   await expect(flotante).toHaveText("Reportar calle");
   await flotante.click();
-  await expect(page.locator("#lienzo")).toBeInViewport({ ratio: 0.8 });
-  await expect(page.locator("#reportar-titulo")).toBeFocused();
-  await page.locator("#reportar .gravedades").scrollIntoViewIfNeeded();
+  await pasoActual(page, 1);
+  await expect(page.locator("#lienzo")).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByRole("heading", { name: "¿Dónde es?" })).toBeFocused();
   await expect(flotante).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#reportar-ventana")).toBeHidden();
+  await expect(flotante).toBeVisible();
+  await expect(flotante).toBeFocused();
 });
 
 test("la lista muestra 8 y luego el resto; la pastilla apaga los reportes del mapa", async ({ page, abrir, supabase }) => {
@@ -504,7 +524,6 @@ test("formularios: contraste, tamaño, etiquetas y 360 px, de día y de noche", 
   await supabase.sembrar({ sigue: 1, calle: "Una calle de prueba con un nombre larguísimo para ver que no se salga de la pantalla ni del cuadro blanco" });
   await supabase.sembrar({ gravedad: 2 }); await supabase.sembrar({ gravedad: 1 });
   const s = await abrir({ supabase }); await listo(page);
-  await enviar(page);                                    // errores a la vista
   await page.getByText("Inscribe tu negocio gratis").click();
   await page.locator("#form-negocio").getByRole("button").click();
   await filas(page).nth(1).getByRole("button", { name: "Sigue así" }).click();
@@ -513,17 +532,40 @@ test("formularios: contraste, tamaño, etiquetas y 360 px, de día y de noche", 
     await page.emulateMedia({ colorScheme });
     expect(await textosConPocoContraste(page), "con errores, " + colorScheme).toEqual([]);
   }
-  await llenar(page, { foto, lugar: { x: 60, y: 330 } });
-  for (const gravedad of ["Sí, con cuidado", "Con dificultad", "No se puede"]) {
-    await page.locator(".gravedad", { hasText: gravedad }).click();
+  expect(await controlesChicos(page)).toEqual([]);
+
+  // Cada paso del formulario, con su error a la vista y después lleno
+  const revisar = async (que) => {
+    await page.evaluate(() => { for (const a of document.querySelector("#reportar-ventana").getAnimations({ subtree: true })) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish(); });
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
-      expect(await textosConPocoContraste(page), gravedad + ", " + colorScheme).toEqual([]);
+      expect(await textosConPocoContraste(page, "#reportar-ventana"), que + ", " + colorScheme).toEqual([]);
     }
-  }
-  expect(await controlesChicos(page)).toEqual([]);
-  await filas(page).first().locator(".reporte-abrir").click();
+    expect(await controlesChicos(page), que).toEqual([]);
+    const cabe = await page.evaluate(() => [...document.querySelectorAll("#reportar-ventana, #reportar-cuerpo")].every((e) => e.scrollWidth <= e.clientWidth + 1));
+    expect(cabe, que + ": no se sale por los lados").toBe(true);
+  };
   await page.setViewportSize({ width: 360, height: 740 });
+  await abrirDesdeArriba(page);
+  await siguiente(page); await revisar("paso 1 con error");
+  await page.locator("#lienzo").click({ position: { x: 60, y: 120 } }); await revisar("paso 1");
+  await siguiente(page); await siguiente(page); await revisar("paso 2 con error");
+  await page.locator("#calle").fill("Calle de prueba"); await revisar("paso 2");
+  await siguiente(page); await siguiente(page); await revisar("paso 3 con error");
+  await page.locator(".opcion", { hasText: "Socavón" }).click(); await pasoActual(page, 4);
+  await siguiente(page); await revisar("paso 4 con error");
+  for (const gravedad of ["Sí, con cuidado", "Con dificultad", "No se puede"]) {
+    await page.locator(".gravedad", { hasText: gravedad }).click(); await pasoActual(page, 5);
+    await page.locator("#paso-atras").click(); await pasoActual(page, 4);
+    await revisar("paso 4: " + gravedad);
+  }
+  await siguiente(page);
+  await page.locator("#foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: foto });
+  await expect(page.locator("#vista-previa")).toBeVisible(); await revisar("paso 5");
+  await enviar(page);
+  await expect(mensaje(page)).toHaveText("Gracias. Tu reporte ya está en el mapa."); await revisar("al final");
+  await page.getByRole("button", { name: "Ver en el mapa" }).click();
+  await expect(page.locator(".leaflet-popup .ventana")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   expect(s.errores).toEqual([]);
 });

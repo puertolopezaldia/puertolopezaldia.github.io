@@ -328,7 +328,7 @@ window.Escena = (function () {
   const TOPE_DE_PUNTOS = matchMedia("(pointer: coarse)").matches ? 460000 : 950000;
   const MIRA = 252;                    // hacia dónde se mira: al oeste, un poco hacia el sur
   let gl = null, lienzo = null, marco = null, lugar = {}, botes = [];
-  let pedido = 0, visible = true, quieto = false, sencillo = false, ultimo = 0, reloj = 0;
+  let pedido = 0, visible = true, quieto = false, sencillo = false, probado = false, ultimo = 0, reloj = 0;
   let medidas = [], medirDesde = 0, detalle = 1, tam = [0, 0], modo = null;
   // Lo que se quiere mostrar y lo que se está mostrando: se pasa de uno a otro poco a poco
   let meta = null, actual = null;
@@ -385,7 +385,7 @@ window.Escena = (function () {
   }
 
   function medirLetras() {
-    if (!letras) return;
+    if (!tam[1]) return;
     const caja = marco.getBoundingClientRect(), l = letras.getBoundingClientRect();
     finLetras = [(l.right - caja.left - caja.width / 2) / caja.height, 1 - (l.bottom - caja.top) / caja.height - horizonte];
   }
@@ -476,7 +476,7 @@ window.Escena = (function () {
     }
   }
 
-  const puedeMoverse = () => visible && !quieto && !document.hidden;
+  const puedeMoverse = () => visible && !quieto && !document.hidden && tam[1] > 0;
 
   function cuadro(ahora) {
     pedido = 0;
@@ -488,15 +488,17 @@ window.Escena = (function () {
     reloj += Math.min(paso, 100) / 1000;
     acercar(Math.min(1, paso / 900));
     moverBotes(reloj);
+    if (gl && !probado) probarFuerza();
     if (!gl) return;
     pintar(reloj);
     marco.classList.add("con-mar");
     if (ahora > medirDesde) vigilar(paso);
   }
 
-  // Antes de empezar: cuánto demora en pintar una franja del mar, que es lo que da más trabajo.
-  // Leer un punto obliga a la tarjeta gráfica a terminar, y así se sabe el tiempo de verdad.
+  // Justo antes del primer cuadro: cuánto demora en pintar una franja del mar, que es lo que da
+  // más trabajo. Leer un punto obliga a la tarjeta gráfica a terminar: así se sabe el tiempo de verdad.
   function probarFuerza() {
+    probado = true;
     const franja = Math.max(1, Math.round(lienzo.height / 6)), punto = new Uint8Array(4);
     const demora = (y, alto) => {
       const antes = performance.now();
@@ -510,8 +512,9 @@ window.Escena = (function () {
     demora(mar, 2);                                          // la primera vez siempre tarda más: no cuenta
     const cuadro = Math.min(demora(mar, franja), demora(mar, franja)) * 6;
     gl.disable(gl.SCISSOR_TEST);
+    medirDesde = performance.now() + 2500;                   // al principio la página todavía está cargando lo demás
     if (cuadro > 40) return marSencillo();
-    detalle = limitar(12 / cuadro, .5, 1);                   // 12 milésimas dejan tiempo de sobra para deslizar la página
+    detalle = limitar(detalle * 12 / cuadro, .5, 1);         // 12 milésimas dejan tiempo de sobra para deslizar la página
     if (detalle < 1) medir();
   }
 
@@ -536,17 +539,33 @@ window.Escena = (function () {
   function seguir() {
     if (pedido || !puedeMoverse() || !meta) return;
     ultimo = performance.now();
-    medirDesde = ultimo + 2500;                              // al principio la página todavía está cargando lo demás
+    medirDesde = ultimo + 2500;                              // al volver, los primeros cuadros siempre van lentos
     medidas = [];
     pedido = requestAnimationFrame(cuadro);
   }
 
   // Dibuja una sola vez, sin movimiento
   function fija() {
-    if (!meta) return;
+    if (!meta || !tam[1]) return;
     actual = { ...meta };
     if (gl) { pintar(reloj || 7.3); marco.classList.add("con-mar"); }
     moverBotes(reloj || 7.3);
+  }
+
+  // El menú, la portada y los cerros combinan con el cielo de la hora. Los colores se ponen solo
+  // en esas dos partes, y solo si cambiaron, para que el celular no recalcule toda la página.
+  let puestos = "";
+  function pintarColores() {
+    const color = (i) => meta.colores.slice(i * 3, i * 3 + 3);
+    const lista = {
+      "--cielo-alto": color(0), "--cielo-medio": color(1), "--cielo-bajo": color(2), "--mar-hondo": color(3), "--mar-claro": color(4), "--arena-escena": color(6),
+      // Los cerros de lejos toman el color del horizonte; los de cerca, el del mar
+      "--cerro-lejos": mezclar(color(2), color(3), .58), "--cerro-cerca": mezclar(color(2), color(3), .86).map((v) => v * .82)
+    };
+    const texto = Object.entries(lista).map(([nombre, c]) => [nombre, "rgb(" + c.map((v) => Math.round(v * 255)).join(" ") + ")"]);
+    if (String(texto) === puestos) return;
+    puestos = String(texto);
+    for (const el of document.querySelectorAll(".menu, .portada")) for (const [nombre, valor] of texto) el.style.setProperty(nombre, valor);
   }
 
   // El sol o la luna del mar sencillo. La luna lleva la parte iluminada que tiene hoy.
@@ -566,25 +585,11 @@ window.Escena = (function () {
   function mostrar(datos) {
     modo = datos;
     meta = calcularMeta(datos);
-    const hex = (i) => "rgb(" + meta.colores.slice(i * 3, i * 3 + 3).map((v) => Math.round(v * 255)).join(" ") + ")";
-    // La página usa estos colores: el menú y los cerros combinan con el cielo de la hora
-    const raiz = document.documentElement.style;
-    raiz.setProperty("--cielo-alto", hex(0));
-    raiz.setProperty("--cielo-medio", hex(1));
-    raiz.setProperty("--cielo-bajo", hex(2));
-    raiz.setProperty("--mar-hondo", hex(3));
-    raiz.setProperty("--mar-claro", hex(4));
-    raiz.setProperty("--luz", hex(5));
-    raiz.setProperty("--arena-escena", hex(6));
-    // Los cerros de lejos toman el color del horizonte; los de cerca, el del mar
-    const color = (i) => meta.colores.slice(i * 3, i * 3 + 3);
-    const aTexto = (c) => "rgb(" + c.map((v) => Math.round(v * 255)).join(" ") + ")";
-    raiz.setProperty("--cerro-lejos", aTexto(mezclar(color(2), color(3), .58)));
-    raiz.setProperty("--cerro-cerca", aTexto(mezclar(color(2), color(3), .86).map((v) => v * .82)));
+    pintarColores();
     if (!marco) return;
     marco.classList.toggle("sin-botes", !!datos.peligro);
     marco.dataset.momento = meta.noche ? "noche" : meta.alto < 12 ? "tarde" : "dia";
-    medirLetras();
+    if (!tam[1]) return;                                     // todavía no se sabe el tamaño: sigue al medir
     ponerSol();
     if (!actual) actual = { ...meta };
     if (quieto) fija(); else seguir();
@@ -598,22 +603,22 @@ window.Escena = (function () {
     const calma = matchMedia("(prefers-reduced-motion: reduce)");
     const ahorro = !!(navigator.connection && navigator.connection.saveData);
     quieto = calma.matches || ahorro;
-    medir();
     if (modo) mostrar(modo);
-    const empezar = () => preparar().then(() => {
-      if (gl && !quieto && actual) probarFuerza();
-      medirDesde = performance.now() + 2500;
-      if (quieto) fija(); else seguir();
-    }, (error) => console.warn("La portada queda con el mar sencillo:", error));
+    const empezar = () => {
+      if (sencillo) return;
+      probado = false;
+      preparar().then(() => { if (quieto) fija(); else seguir(); }, (error) => console.warn("La portada queda con el mar sencillo:", error));
+    };
     // Primero los datos, después el adorno
     if (window.requestIdleCallback) requestIdleCallback(empezar, { timeout: 1500 }); else setTimeout(empezar, 300);
+    // El navegador avisa el tamaño apenas lo sabe, y otra vez cada vez que cambia
     new ResizeObserver(() => {
       const c = marco.getBoundingClientRect();
       if (Math.abs(c.width - tam[0]) < 1 && Math.abs(c.height - tam[1]) < 1) return;
       medir();
-      if (modo) { meta = calcularMeta(modo); ponerSol(); }
-      if (quieto) fija();
+      if (modo) mostrar(modo);
     }).observe(marco);
+    new ResizeObserver(medirLetras).observe(letras);
     new IntersectionObserver(([f]) => { visible = f.isIntersecting; seguir(); }).observe(marco);
     document.addEventListener("visibilitychange", seguir);
     calma.addEventListener("change", () => { quieto = calma.matches; if (quieto) fija(); else seguir(); });

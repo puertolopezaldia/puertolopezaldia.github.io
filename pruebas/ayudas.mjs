@@ -32,6 +32,7 @@ const SIN_CLAVES = { SUPABASE_URL: "", SUPABASE_CLAVE: "", VAPID_PUBLICA: "", TE
     config   valores que se cambian en js/config.js
     supabase el Supabase de mentira (fixture "supabase"); sin él, la página queda en modo de demostración
     hora     otra hora para el reloj
+    relojVivo  el reloj parte de esa hora y camina, como el de verdad. Lo normal es que quede quieto
 */
 export async function simular(destino, pagina, opciones = {}) {
   // Las claves de verdad que haya en js/config.js nunca se usan en las pruebas: así no tocan la base real
@@ -77,7 +78,11 @@ export async function simular(destino, pagina, opciones = {}) {
   }
 
   vigilar(pagina, s);
-  await pagina.clock.setFixedTime(new Date(opciones.hora || AHORA));
+  if (opciones.relojVivo) await pagina.addInitScript((inicio) => {
+    const Real = Date, corrido = inicio - Real.now();
+    window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + corrido); } static now() { return Real.now() + corrido; } };
+  }, new Date(opciones.hora || AHORA).getTime());
+  else await pagina.clock.setFixedTime(new Date(opciones.hora || AHORA));
   return s;
 }
 
@@ -125,11 +130,39 @@ export const test = base.extend({
 export { expect };
 
 /*
+  Reportar una calle como lo haría un vecino: toca el mapa, toca "Reportar esta calle" y
+  responde una pregunta por pantalla. Lo que se pase en "datos" cambia lo normal. Con
+  "lugar: null" sigue con el lugar que ya estaba marcado. Se queda en el último paso.
+*/
+export const pasoActual = (page, n) => expect(page.locator("#paso-cual")).toHaveText("Paso " + n + " de 5");
+export const siguiente = (page) => page.getByRole("button", { name: "Siguiente" }).click();
+export async function llenar(page, datos = {}) {
+  const d = { lugar: { x: 60, y: 250 }, calle: "Calle de prueba, frente al parque", tipo: "Inundada", gravedad: "No se puede", ...datos };
+  if (d.lugar) { await page.locator("#lienzo").click({ position: d.lugar }); await expect(page.locator(".pin")).toBeVisible(); }
+  if (await page.locator("#reportar-ventana").isVisible()) await siguiente(page);
+  else await page.getByRole("button", { name: "Reportar esta calle" }).click();
+  await pasoActual(page, 2);
+  await page.getByLabel("Calle o referencia").fill(d.calle);
+  await siguiente(page); await pasoActual(page, 3);
+  await page.locator(".opcion", { hasText: d.tipo }).click(); await pasoActual(page, 4);      // al tocar una respuesta, pasa solo
+  await page.locator(".gravedad", { hasText: d.gravedad }).click(); await pasoActual(page, 5);
+  if (d.detalle) await page.locator("#detalle").fill(d.detalle);
+  if (d.foto) { await page.locator("#foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: d.foto }); await expect(page.locator("#vista-previa")).toBeVisible(); }
+}
+export const enviar = (page) => page.getByRole("button", { name: "Enviar reporte" }).click();
+export async function cerrarVentana(page) {
+  await page.locator("#cerrar-reportar").click();
+  await expect(page.locator("#reportar-ventana")).toBeHidden();
+}
+
+/*
   Revisa el contraste de todos los textos visibles (norma AA).
   Devuelve la lista de los que no cumplen, para que el error diga cuáles son.
 */
 export function textosConPocoContraste(page, zona = "body") {
   return page.evaluate((sel) => {
+    // Al pasar de día a noche los colores cambian de a poco: se miden cuando ya cambiaron
+    for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
     const lienzo = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const leerColor = (c) => { lienzo.clearRect(0, 0, 1, 1); lienzo.fillStyle = "#000"; lienzo.fillStyle = c; lienzo.fillRect(0, 0, 1, 1); const d = lienzo.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
     const mezclar = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);

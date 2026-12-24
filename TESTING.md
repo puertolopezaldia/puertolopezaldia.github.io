@@ -2,7 +2,7 @@
 
 Revisión del 24 de diciembre de 2026.
 
-**En corto:** todos los criterios pasan con datos de prueba. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/) y conectada a Supabase. Con servicios reales, en una computadora, se probaron el clima, el mar, los ríos, el mapa, los reportes con foto, los votos, la entrada al panel y las alertas. **Falta probar con cuentas y celulares de verdad:** las alertas automáticas, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
+**En corto:** todos los criterios pasan con datos de prueba, también después del cambio de diseño. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/) y conectada a Supabase. Con servicios reales, en una computadora, se probaron el clima, el mar, los ríos, el mapa, los reportes con foto, los votos, la entrada al panel y las alertas. **Falta probar con cuentas y celulares de verdad:** las alertas automáticas, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
@@ -64,12 +64,27 @@ Revisión del 24 de diciembre de 2026.
 | Con un estado previo igual o más alto no imprime alertas | Sí | Responde «Ningún nivel subió: no hay nada que avisar.» | Nada |
 | `sw.js` muestra la notificación con la carga JSON | Sí | Con un aviso simulado, y con avisos reales en Chrome y Edge de computadora | Un Android y un iPhone |
 
+### Fase G: el diseño nuevo
+
+Nació de un problema real: quien abrió la página por primera vez creyó que solo podía marcar el lugar donde estaba parado. No supo que podía tocar el mapa.
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Se nota que el mapa se toca, y tocarlo basta para reportar | Sí | Sale el dedo que enseña, se toca una calle y se envía el reporte. La página nunca pide la ubicación | **Darle la página a alguien que no la conoce, sin explicarle nada** |
+| Para reportar hay una sola pregunta por pantalla | Sí | Con el dedo, solo con el teclado, con el botón «atrás» del celular y en navegadores viejos | Lo mismo |
+| El mapa se acerca solo y propone el nombre de la calle | Sí | Se toca una calle que está en `calles.json` y su nombre sale para elegirlo. Si la persona ya movió el mapa, se respeta | OpenStreetMap solo tiene 22 nombres. Se pueden agregar más ahí |
+| La portada muestra el mar de verdad | Sí | Las olas llevan la altura del pronóstico. El sol, la luna y el color del cielo van con la hora. Con Peligro no salen botes | Verla a distintas horas, junto al mar |
+| En un celular lento queda un mar sencillo | Sí | Se simula una tarjeta gráfica que demora: la página lo nota y cambia sola | Un Android barato |
+| Se respeta a quien pidió «menos movimiento», y no se gasta batería por gusto | Sí | Se cuentan los dibujos: ninguno si se pidió calma, y ninguno cuando la portada no se ve | Medir la batería en un celular |
+| Los números se comparan con algo conocido | Sí | La ola, con una persona de 1,65 m. La lluvia, con baldes de 10 litros por metro cuadrado | Que un pescador diga si el dibujo se parece |
+| En una emergencia, el aviso y el botón del 911 se ven sin bajar | Sí | Se mide en qué parte de la pantalla quedan | Nada |
+
 ### Fase F: cierre
 
 | Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
 |---|---|---|---|
 | `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Nada: ya se ejecutó en el Supabase real |
-| Capturas de cada sección en celular, escritorio y oscuro | Sí | 51 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
+| Capturas de cada sección en celular, escritorio y oscuro | Sí | 63 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
 | README.md y TESTING.md completos | Sí | Se revisaron los enlaces, los archivos que nombran y que los ejemplos estén bien escritos | Que alguien sin experiencia siga la guía y diga dónde se trabó |
 
 ---
@@ -100,8 +115,9 @@ El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real r
 - **Abuso:** campo trampa, espera de 60 segundos, claves secretas pegadas donde no van y código escrito en los formularios.
 - **Hora:** siempre la de Ecuador, aunque el celular esté en otro país.
 - **Alertas:** borra los celulares que ya no existen, envía en lotes de 50, insiste si el servicio está ocupado y no da por avisado lo que no pudo enviar.
-- **Peso:** la primera carga son 119 KB comprimidos. El límite era 250.
-- **Accesibilidad:** contraste AA de día y de noche, botones de 44 px, etiquetas en todos los campos y títulos en orden.
+- **Peso:** la primera carga son 154 KB comprimidos. El límite era 250.
+- **Velocidad:** en un celular cuatro veces más lento que esta computadora, y sin contar la señal, los niveles salen en 0,9 segundos y el mapa en 1,3.
+- **Accesibilidad:** contraste AA de día y de noche, botones de 44 px, etiquetas en todos los campos y títulos en orden. Sobre la portada, que cambia con la hora, el contraste se midió punto por punto en 14 casos: noche, amanecer, mediodía, atardecer y lluvia.
 
 ## Probado con servicios reales
 
@@ -129,7 +145,7 @@ Hazlo en este orden, a medida que sigues el [README](README.md):
 
 | | Qué | Cómo | Debe pasar |
 |---|---|---|---|
-| 1 | Celular barato, con datos móviles | Abre la página recién publicada (paso 1) | Carga en pocos segundos y se lee bien bajo el sol |
+| 1 | Celular barato, con datos móviles | Abre la página recién publicada (paso 1) | Carga en pocos segundos, se desliza sin trabarse y se lee bien bajo el sol |
 | 2 | Sin señal | Ábrela una vez, pon el modo avión y ábrela otra vez | Abre con los últimos datos y dice «sin conexión» |
 | 3 | Reporte con foto | Envía uno desde un celular, con la cámara | Se ve en otro celular, con la foto |
 | 4 | Reporte sin señal | En modo avión, envía un reporte con foto. Después quita el modo avión | Se envía solo y lo avisa |
@@ -141,6 +157,7 @@ Hazlo en este orden, a medida que sigues el [README](README.md):
 | 10 | Alerta en un iPhone con iOS 16.4 o más nuevo | Igual, con la página en la pantalla de inicio | Llega. Al tocarla se abre la página |
 | 11 | Telegram | Pasos 5 y 4.3 | El mensaje sale en el canal |
 | 12 | Umbrales | Paso 9 | Pescadores, Capitanía y Gestión de Riesgos están de acuerdo |
+| 13 | Alguien que no la conoce | Dale la página en tu celular y pídele que reporte una calle. No le expliques nada: solo mira | Lo logra sin ayuda. Si se traba, anota en qué pantalla |
 
 ---
 
@@ -159,6 +176,9 @@ Quedan anotados porque cada uno podía hacer daño sin que nadie lo notara:
 - Mientras cargaba, la página decía «Falta una parte de los datos» cuando todavía venía en camino.
 - Votar desde la ventana del mapa la cerraba y marcaba un lugar en el formulario.
 - En celulares lentos, al tocar una alerta la página se pasaba de la sección.
+- Nada decía que el mapa se podía tocar: parecía que solo servía la ubicación propia. Ahora lo enseñan un dedo, tres dibujos y el botón que sale al tocar una calle.
+- Al tocar una calle junto a una quebrada solo salía el nombre de la quebrada. Ahora ahí mismo se puede reportar.
+- Al tocar un reporte de la lista, a veces su ventana quedaba cortada por el borde del mapa.
 
 ## Cómo repetir las pruebas
 

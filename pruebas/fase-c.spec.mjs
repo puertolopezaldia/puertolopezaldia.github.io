@@ -1,5 +1,5 @@
 // Fase C: sin conexión (sw.js) y reportes que esperan señal
-import { test, expect, internet, vigilar, AHORA, leerJSON } from "./ayudas.mjs";
+import { test, expect, internet, vigilar, AHORA, leerJSON, llenar, enviar, cerrarVentana } from "./ayudas.mjs";
 import { crearFoto } from "./fotos.mjs";
 
 test.use({ serviceWorkers: "allow" });
@@ -13,16 +13,12 @@ const guardados = (page, nombre) => page.evaluate(async (n) => (await caches.has
 async function conCopia(page) {
   await listo(page);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await expect.poll(async () => (await guardados(page, "plad-v1")).length).toBe(13);
+  await expect.poll(async () => (await guardados(page, "plad-v2")).length).toBe(16);
   await expect.poll(async () => (await guardados(page, "plad-mosaicos")).length).toBeGreaterThan(3);
 }
-async function reportar(page, { calle = "Calle de prueba sin señal", foto } = {}) {
-  await page.locator("#lienzo").click({ position: { x: 60, y: 330 } });
-  await page.getByLabel("Calle o referencia").fill(calle);
-  await page.locator(".opcion", { hasText: "Inundada" }).click();
-  await page.locator(".gravedad", { hasText: "No se puede" }).click();
-  if (foto) { await page.locator("#foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: foto }); await expect(page.locator("#vista-previa")).toBeVisible(); }
-  await page.getByRole("button", { name: "Enviar reporte" }).click();
+async function reportar(page, datos = {}) {
+  await llenar(page, { calle: "Calle de prueba sin señal", ...datos });
+  await enviar(page);
 }
 
 test("sin internet, la página recarga desde la copia guardada, con mapa y todo", async ({ page, context, abrir }) => {
@@ -116,6 +112,7 @@ test("si la señal se corta con la foto, el aviso ya salió y la foto se envía 
   await expect(mensaje(page)).toHaveText("Gracias. Tu reporte ya está en el mapa. La foto quedó guardada. Se enviará cuando vuelva la señal.");
   await expect(filas(page)).toHaveCount(1);
   await expect(page.locator("#pendientes")).toContainText("La foto de Calle de prueba sin señal");
+  await cerrarVentana(page);
   supabase.cortarSi = null;
   await page.getByRole("button", { name: "Enviar ahora" }).click();
   await expect(page.locator("#pendientes")).toBeHidden();
@@ -129,6 +126,7 @@ test("si el reporte llegó pero se perdió la respuesta, no se duplica", async (
   supabase.perderRespuesta = (p) => p.method() === "POST";
   await reportar(page);
   await expect(mensaje(page)).toContainText("Tu reporte quedó guardado en este celular");
+  await cerrarVentana(page);
   supabase.perderRespuesta = null;
   await page.getByRole("button", { name: "Enviar ahora" }).click();
   await expect(page.locator("#globo")).toContainText("Listo: ya se envió");
@@ -208,10 +206,10 @@ test("un aviso de bloqueo de OpenStreetMap no se guarda como si fuera mapa", asy
 
 test("sw.js solo toca lo suyo y borra las copias de versiones viejas", async ({ page, abrir, supabase }) => {
   await page.goto("icon.svg");
-  await page.evaluate(async () => { await caches.open("plad-v0"); await caches.open("otra-pagina"); });
+  await page.evaluate(async () => { await caches.open("plad-v1"); await caches.open("otra-pagina"); });
   const desde = new Map();
   const s = await abrir({ supabase }); await conCopia(page);
-  expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["otra-pagina", "plad-mosaicos", "plad-v1"]);
+  expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["otra-pagina", "plad-mosaicos", "plad-v2"]);
   page.on("response", (r) => { const u = new URL(r.url()); desde.set(u.hostname === "localhost" ? u.pathname.split("/").pop() || "portada" : u.hostname, r.fromServiceWorker()); });
   await page.reload(); await listo(page);
   for (const propio of ["portada", "estilos.css", "app.js", "datos.json", "unpkg.com", "tile.openstreetmap.org"]) expect(desde.get(propio), propio).toBe(true);
@@ -219,5 +217,5 @@ test("sw.js solo toca lo suyo y borra las copias de versiones viejas", async ({ 
   // El panel de moderadores tampoco se guarda
   s.cortado = true;
   await page.evaluate(() => fetch("moderar.html").catch(() => {}));
-  expect((await guardados(page, "plad-v1")).filter((u) => /moderar|open-meteo|supabase|overpass/.test(u))).toEqual([]);
+  expect((await guardados(page, "plad-v2")).filter((u) => /moderar|open-meteo|supabase|overpass/.test(u))).toEqual([]);
 });
