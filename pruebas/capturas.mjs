@@ -70,7 +70,7 @@ async function tomarModo(navegador, modo, opciones) {
   claves.generateKeys();
   await page.addInitScript(() => { PushManager.prototype.getSubscription = async () => null; });
   const manual = { ...leerJSON("manual.json"), turismo: JSON.parse(fs.readFileSync(path.join(RAIZ, "datos.json"), "utf8")).turismo };
-  const s = await simular(contexto, page, { supabase, manual, config: { VAPID_PUBLICA: claves.getPublicKey("base64url"), TELEGRAM_CANAL: "https://t.me/canal_de_prueba" } });
+  const s = await simular(contexto, page, { supabase, manual, mar3d: true, config: { VAPID_PUBLICA: claves.getPublicKey("base64url"), TELEGRAM_CANAL: "https://t.me/canal_de_prueba" } });
 
   // La página pública
   const abrir = async () => {
@@ -92,6 +92,7 @@ async function tomarModo(navegador, modo, opciones) {
       document.querySelectorAll(".menu, .flotante").forEach((e) => { e.style.visibility = "hidden"; });
       const mapa = document.getElementById("lienzo");
       mapa.style.height = mapa.offsetHeight + "px";
+      document.getElementById("mapa-casa").style.minHeight = "0";
     });
     await page.setViewportSize({ width: opciones.viewport.width, height: 3000 });
   };

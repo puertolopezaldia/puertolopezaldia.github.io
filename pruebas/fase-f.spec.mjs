@@ -62,6 +62,21 @@ test("ningún enlace interno está roto y los títulos van en orden", async ({},
   }
 });
 
+test("al compartir el enlace sale una imagen liviana, del tamaño que dice", async ({ page, abrir }, info) => {
+  test.skip(info.project.name !== "celular", "Basta una vez");
+  for (const pagina of ["index.html", "landing.html"]) {
+    const dato = (nombre) => (leer(pagina).match(new RegExp('<meta property="og:' + nombre + '" content="([^"]+)">')) || [])[1];
+    expect(dato("title"), pagina).toContain("Puerto López al Día");
+    expect(dato("description"), pagina).toBeTruthy();
+    // WhatsApp pide la dirección completa y no muestra las imágenes muy pesadas
+    expect(dato("image"), pagina).toMatch(/^https:\/\/[^/]+\/(.+\/)?compartir\.jpg$/);
+    expect(fs.statSync(path.join(RAIZ, "compartir.jpg")).size).toBeLessThan(300 * 1024);
+    await abrir(presentacion);
+    const medidas = await page.evaluate(async () => { const i = new Image(); i.src = "compartir.jpg"; await i.decode(); return [i.naturalWidth, i.naturalHeight].map(String); });
+    expect(medidas).toEqual([dato("image:width"), dato("image:height")]);
+  }
+});
+
 test("sw.js guarda todos los archivos que la página usa", async ({}, info) => {
   test.skip(info.project.name !== "celular", "Solo lee archivos: basta una vez");
   const sw = leer("sw.js"), html = leer("index.html");

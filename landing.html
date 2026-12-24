@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Conoce Puerto López al Día</title>
   <meta name="description" content="Una página de la comunidad, gratis y sin anuncios: mar, lluvia, calles y servicios de Puerto López en el celular. Conoce cómo funciona y cómo ayudar.">
+  <!-- Lo que sale al compartir el enlace por WhatsApp. La imagen necesita la dirección completa -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://puertolopezaldia.github.io/landing.html">
+  <meta property="og:title" content="Conoce Puerto López al Día">
+  <meta property="og:description" content="Una página de la comunidad, gratis y sin anuncios. Mira cómo funciona y cómo ayudar.">
+  <meta property="og:image" content="https://puertolopezaldia.github.io/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="es_EC">
   <!-- Esta página no usa programas ni habla con ningún otro sitio: solo es texto -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#0b4f6c" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#08384d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#10305a">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icono-192.png">
   <link rel="preload" href="fuentes/figtree.woff2" as="font" type="font/woff2" crossorigin>
@@ -28,6 +36,9 @@
   <symbol id="i-telefono" viewBox="0 0 24 24"><path d="M5 3h4l1.8 4.8L8.3 9.5a12 12 0 0 0 6.2 6.2l1.7-2.5L21 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></symbol>
   <symbol id="i-sin-senal" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.4-1.7M2 9.3a15 15 0 0 1 4.6-2.8M22 9.3A15 15 0 0 0 10.7 5.5M12 20v.01"/></symbol>
   <symbol id="d-olas" viewBox="0 0 2880 80" preserveAspectRatio="none"><path d="M0 42C120 14 250 10 380 34s250 34 380 10 230-34 350-14 210 40 330 12v38H0zM1440 42c120-28 250-32 380-8s250 34 380 10 230-34 350-14 210 40 330 12v38H1440z"/></symbol>
+  <!-- El mar sencillo de la portada: una fila de olas que se repite, y los reflejos del sol o la luna -->
+  <path id="d-mar" vector-effect="non-scaling-stroke" d="M-9 1000V24h9c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13h9v976z"/>
+  <path id="d-brillo" vector-effect="non-scaling-stroke" d="M50 5h20M44 17h24M56 31h30M34 47h34M60 65h38M26 84h50"/><path id="d-brillo-2" vector-effect="non-scaling-stroke" d="M56 10h12M48 24h28M38 39h30M54 56h32M40 74h44M48 94h40"/>
   <symbol id="d-fibra" viewBox="0 0 120 70">
     <path class="bote-motor" d="M3 33h8l1 15H4zM6 48h3v12H6z"/>
     <path class="bote-gente" d="M36 41c0-8 1-13 5-13s6 5 6 13zM41.5 27a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM61 41c0-11 1-18 5-18s6 7 6 18zM66.5 22a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM70 27l13 8-1 2-13-6z"/>
@@ -53,7 +64,16 @@
   <!-- La bahía al atardecer. Aquí se mueve solo con los estilos, porque esta página no usa programas -->
   <div class="escena" data-momento="tarde" aria-hidden="true">
     <div class="sol"></div>
-    <div class="escena-olas"><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg></div>
+    <div class="escena-olas">
+      <svg class="olas-1" viewBox="0 0 2880 900" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="olas-2" viewBox="0 0 2160 440" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="olas-3" viewBox="0 0 1440 220" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="olas-4" viewBox="0 0 720 100" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="brillo" viewBox="0 0 120 100" preserveAspectRatio="none"><use href="#d-brillo"></use></svg>
+      <svg class="brillo brillo-2" viewBox="0 0 120 100" preserveAspectRatio="none"><use href="#d-brillo-2"></use></svg>
+      <svg class="espuma" viewBox="0 0 720 40" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="orilla" viewBox="0 0 720 40" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+    </div>
     <svg class="cerros" viewBox="0 0 600 150" preserveAspectRatio="xMinYMax meet">
       <path class="cerro-lejos" d="M0 58c36-15 66-22 104-16s62 26 108 30 78 22 118 36 70 28 112 42H0z"/>
       <path class="cerro-cerca" d="M0 86c30-15 60-18 94-6s56 26 98 31 62 18 112 39H0zM470 150c3-11 10-15 17-13s14 6 19 13z"/>

@@ -2,10 +2,19 @@
 <html lang="es-EC">
 <head>
   <meta charset="utf-8">
-  <!-- "resizes-content": al abrirse el teclado la página se achica, y el botón de seguir no queda tapado -->
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Puerto López al Día: mar, clima, calles y servicios</title>
   <meta name="description" content="Mar para los pescadores, lluvia, calles inundadas, cortes de luz y farmacia de turno en Puerto López, Manabí.">
+
+  <!-- Lo que sale al compartir el enlace por WhatsApp. La imagen necesita la dirección completa -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://puertolopezaldia.github.io/">
+  <meta property="og:title" content="Puerto López al Día">
+  <meta property="og:description" content="El mar, la lluvia, las calles y los servicios de hoy. Gratis y sin anuncios.">
+  <meta property="og:image" content="https://puertolopezaldia.github.io/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="es_EC">
 
   <!--
     Lista de sitios con los que esta página puede hablar. Es una protección:
@@ -83,6 +92,9 @@
   <!-- El borde de olas que separa unas secciones de otras. Se repite dos veces para que se pueda mover sin fin. -->
   <symbol id="d-olas" viewBox="0 0 2880 80" preserveAspectRatio="none"><path d="M0 42C120 14 250 10 380 34s250 34 380 10 230-34 350-14 210 40 330 12v38H0zM1440 42c120-28 250-32 380-8s250 34 380 10 230-34 350-14 210 40 330 12v38H1440z"/></symbol>
 
+  <!-- El mar sencillo de la portada: una fila de olas que se repite, y los reflejos del sol o la luna -->
+  <path id="d-mar" vector-effect="non-scaling-stroke" d="M-9 1000V24h9c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13c32 0 44-16 60-16s36 16 80 16c24 0 32-9 44-9s24 9 56 9c28 0 38-13 52-13s30 13 68 13h9v976z"/>
+  <path id="d-brillo" vector-effect="non-scaling-stroke" d="M50 5h20M44 17h24M56 31h30M34 47h34M60 65h38M26 84h50"/><path id="d-brillo-2" vector-effect="non-scaling-stroke" d="M56 10h12M48 24h28M38 39h30M54 56h32M40 74h44M48 94h40"/>
   <!-- Botes de la bahía -->
   <symbol id="d-fibra" viewBox="0 0 120 70">
     <path class="bote-motor" d="M3 33h8l1 15H4zM6 48h3v12H6z"/>
@@ -123,9 +135,20 @@
   <!-- La bahía en movimiento. La pinta js/escena.js con la hora, las olas y el clima de verdad -->
   <div class="escena" id="escena" aria-hidden="true">
     <canvas class="escena-lienzo" id="escena-lienzo"></canvas>
-    <!-- Si el celular no puede pintar el mar, se ven estas olas sencillas -->
+    <!-- El mar sencillo: se ve mientras se prepara el otro, y se queda si el celular no puede pintarlo -->
+    <div class="estrellas"></div>
     <div class="sol" hidden></div>
-    <div class="escena-olas"><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg></div>
+    <div class="escena-olas">
+      <svg class="olas-1" viewBox="0 0 2880 900" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="olas-2" viewBox="0 0 2160 440" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="olas-3" viewBox="0 0 1440 220" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="olas-4" viewBox="0 0 720 100" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="brillo" viewBox="0 0 120 100" preserveAspectRatio="none"><use href="#d-brillo"></use></svg>
+      <svg class="brillo brillo-2" viewBox="0 0 120 100" preserveAspectRatio="none"><use href="#d-brillo-2"></use></svg>
+      <svg class="espuma" viewBox="0 0 720 40" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+      <svg class="orilla" viewBox="0 0 720 40" preserveAspectRatio="none"><use href="#d-mar"></use></svg>
+    </div>
+    <div class="gotas" hidden></div>
     <svg class="cerros" viewBox="0 0 600 150" preserveAspectRatio="xMinYMax meet">
       <path class="cerro-lejos" d="M0 58c36-15 66-22 104-16s62 26 108 30 78 22 118 36 70 28 112 42H0z"/>
       <path class="cerro-cerca" d="M0 86c30-15 60-18 94-6s56 26 98 31 62 18 112 39H0zM470 150c3-11 10-15 17-13s14 6 19 13z"/>

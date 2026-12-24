@@ -6,15 +6,17 @@ Revisión del 24 de diciembre de 2026.
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
-| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 250 | Pasan todas |
-| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D y F) | 83 | Pasan todas |
-| Lo mismo en Firefox (fases A, B, D y F) | 84 | Pasan todas |
+| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 295 | Pasan todas |
+| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, y el mar de la portada) | 105 | Pasan todas |
+| Lo mismo en Firefox (fases A, B, D, F y G, y el mar de la portada) | 106 | Pasan todas |
 | La base de datos: `supabase.sql` en un PostgreSQL de verdad | 34 | Pasan todas |
 | El programa de alertas | 24 | Pasan todas |
 
 **Cómo funcionan.** Ninguna prueba sale a internet: las respuestas de los servicios están simuladas con datos parecidos a los reales, en `pruebas/datos/`. Una prueba falla si aparece un error en la consola o si la página pide algo a un sitio no previsto. El Supabase simulado ejecuta el `supabase.sql` de este proyecto, con todos sus candados: lo que la base no permite, falla igual que en la vida real. Las claves de `js/config.js` no se usan nunca en las pruebas: así ninguna toca la base de verdad.
 
 **Qué no cubren los otros motores.** La herramienta de pruebas (Playwright) solo sabe simular la página sin conexión y los avisos en Chromium: por eso las fases C y E no corren en WebKit ni en Firefox. Abrir sin conexión se probó ahí a mano. WebKit no es un iPhone de verdad: la prueba con uno sigue pendiente.
+
+**El mar de la portada** se pinta completo solo en sus propias pruebas (`pruebas/escena.spec.mjs`). En las demás queda el sencillo, para no gastar el computador.
 
 ---
 
@@ -64,6 +66,14 @@ Revisión del 24 de diciembre de 2026.
 | Con un estado previo igual o más alto no imprime alertas | Sí | Responde «Ningún nivel subió: no hay nada que avisar.» | Nada |
 | `sw.js` muestra la notificación con la carga JSON | Sí | Con un aviso simulado, y con avisos reales en Chrome y Edge de computadora | Un Android y un iPhone |
 
+### Fase F: cierre
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Nada: ya se ejecutó en el Supabase real |
+| Capturas de cada sección en celular, escritorio y oscuro | Sí | 63 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
+| README.md y TESTING.md completos | Sí | Se revisaron los enlaces, los archivos que nombran y que los ejemplos estén bien escritos | Que alguien sin experiencia siga la guía y diga dónde se trabó |
+
 ### Fase G: el diseño nuevo
 
 Nació de un problema real: quien abrió la página por primera vez creyó que solo podía marcar el lugar donde estaba parado. No supo que podía tocar el mapa.
@@ -72,20 +82,13 @@ Nació de un problema real: quien abrió la página por primera vez creyó que s
 |---|---|---|---|
 | Se nota que el mapa se toca, y tocarlo basta para reportar | Sí | Sale el dedo que enseña, se toca una calle y se envía el reporte. La página nunca pide la ubicación | **Darle la página a alguien que no la conoce, sin explicarle nada** |
 | Para reportar hay una sola pregunta por pantalla | Sí | Con el dedo, solo con el teclado, con el botón «atrás» del celular y en navegadores viejos | Lo mismo |
+| El teclado del celular no tapa el botón «Siguiente» | Sí | Se simula el espacio que deja libre el teclado de un iPhone y de un Android | Escribir una calle en los dos |
 | El mapa se acerca solo y propone el nombre de la calle | Sí | Se toca una calle que está en `calles.json` y su nombre sale para elegirlo. Si la persona ya movió el mapa, se respeta | OpenStreetMap solo tiene 22 nombres. Se pueden agregar más ahí |
 | La portada muestra el mar de verdad | Sí | Las olas llevan la altura del pronóstico. El sol, la luna y el color del cielo van con la hora. Con Peligro no salen botes | Verla a distintas horas, junto al mar |
-| En un celular lento queda un mar sencillo | Sí | Se simula una tarjeta gráfica que demora: la página lo nota y cambia sola | Un Android barato |
+| En un celular lento queda un mar sencillo, con los mismos datos | Sí | Se simula una tarjeta gráfica que demora: la página lo nota y no pinta el otro. Si solo estaba ocupada al abrir, insiste | Un Android barato |
 | Se respeta a quien pidió «menos movimiento», y no se gasta batería por gusto | Sí | Se cuentan los dibujos: ninguno si se pidió calma, y ninguno cuando la portada no se ve | Medir la batería en un celular |
-| Los números se comparan con algo conocido | Sí | La ola, con una persona de 1,65 m. La lluvia, con baldes de 10 litros por metro cuadrado | Que un pescador diga si el dibujo se parece |
+| Los números se comparan con algo conocido | Sí | La ola, con una persona de 1,65 m. La lluvia, con baldes de 20 litros en cada metro cuadrado | Que un pescador diga si el dibujo se parece |
 | En una emergencia, el aviso y el botón del 911 se ven sin bajar | Sí | Se mide en qué parte de la pantalla quedan | Nada |
-
-### Fase F: cierre
-
-| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
-|---|---|---|---|
-| `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Nada: ya se ejecutó en el Supabase real |
-| Capturas de cada sección en celular, escritorio y oscuro | Sí | 63 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
-| README.md y TESTING.md completos | Sí | Se revisaron los enlaces, los archivos que nombran y que los ejemplos estén bien escritos | Que alguien sin experiencia siga la guía y diga dónde se trabó |
 
 ---
 
@@ -179,6 +182,7 @@ Quedan anotados porque cada uno podía hacer daño sin que nadie lo notara:
 - Nada decía que el mapa se podía tocar: parecía que solo servía la ubicación propia. Ahora lo enseñan un dedo, tres dibujos y el botón que sale al tocar una calle.
 - Al tocar una calle junto a una quebrada solo salía el nombre de la quebrada. Ahora ahí mismo se puede reportar.
 - Al tocar un reporte de la lista, a veces su ventana quedaba cortada por el borde del mapa.
+- En Firefox y en Safari, preparar el mar de la portada trababa la página hasta 2 segundos al abrir. Ahora se prepara aparte.
 
 ## Cómo repetir las pruebas
 

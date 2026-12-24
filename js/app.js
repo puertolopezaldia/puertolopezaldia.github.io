@@ -1087,6 +1087,17 @@
     alCerrar = null;
   }
 
+  // Cuando sale el teclado, la ventana se achica a la parte que queda libre: así no tapa el botón
+  // de seguir. El navegador no lo hace solo, y en el iPhone ni siquiera hay cómo pedírselo.
+  const loQueSeVe = window.visualViewport;
+  function ajustarAlTeclado() {
+    const conTeclado = abierta() && loQueSeVe.scale < 1.1 && document.documentElement.clientHeight - loQueSeVe.height > 120;
+    ventana.classList.toggle("con-teclado", conTeclado);
+    ventana.style.top = conTeclado ? loQueSeVe.offsetTop + "px" : "";
+    ventana.style.height = conTeclado ? loQueSeVe.height + "px" : "";
+    if (conTeclado && ventana.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest" });
+  }
+
   // Después de enviar: el mapa se acerca al reporte nuevo y lo abre
   function verEnElMapa() {
     const id = ultimoEnviado;
@@ -1894,6 +1905,7 @@
   $("ver-en-el-mapa").addEventListener("click", verEnElMapa);
   ventana.addEventListener("cancel", (e) => { e.preventDefault(); cerrarVentana(); });      // la tecla Escape
   window.addEventListener("popstate", terminarDeCerrar);
+  if (loQueSeVe) for (const cambio of ["resize", "scroll"]) loQueSeVe.addEventListener(cambio, ajustarAlTeclado);
   if (history.state && history.state.reportando) history.replaceState(null, "");            // recargó con la ventana abierta
   // Al elegir con el dedo se pasa solo al paso siguiente. Con el teclado no: se puede estar recorriendo la lista.
   formulario.addEventListener("click", (e) => {

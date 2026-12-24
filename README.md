@@ -450,6 +450,7 @@ No hay nada que compilar: HTML, CSS y JavaScript, tal como están.
 | `calles.json` | Los nombres de las calles, para proponer el nombre al reportar. Salen de OpenStreetMap |
 | `supabase.sql` | La base de datos: tablas, candados y fotos |
 | `sw.js` | Abrir sin conexión y mostrar las alertas |
+| `compartir.jpg` | La imagen que sale al compartir el enlace por WhatsApp. Si cambia la dirección de la página, corrígela también en `index.html` y `landing.html`, donde dice `og:` |
 | `scripts/alertas.mjs`, `.github/workflows/alertas.yml` | Las alertas automáticas |
 | `pruebas/` | Pruebas automáticas y capturas. Qué se probó está en [TESTING.md](TESTING.md) |
 | `.nojekyll` | Archivo vacío: le dice a GitHub que publique todo tal como está |
@@ -474,8 +475,8 @@ npx playwright install chromium webkit firefox
 Y después, desde `pruebas`:
 
 ```sh
-npm test                               # todas las pruebas en Chromium, unos 2 minutos
-npm run otros                          # casi todas otra vez, en el motor del iPhone (WebKit) y en Firefox, otros 2
+npm test                               # todas las pruebas en Chromium, unos 5 minutos
+npm run otros                          # casi todas otra vez, en el motor del iPhone (WebKit) y en Firefox, otros 5
 npm run capturas                       # volver a tomar las capturas
 ```
 

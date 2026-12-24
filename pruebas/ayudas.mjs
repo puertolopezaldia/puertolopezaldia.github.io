@@ -33,6 +33,8 @@ const SIN_CLAVES = { SUPABASE_URL: "", SUPABASE_CLAVE: "", VAPID_PUBLICA: "", TE
     supabase el Supabase de mentira (fixture "supabase"); sin él, la página queda en modo de demostración
     hora     otra hora para el reloj
     relojVivo  el reloj parte de esa hora y camina, como el de verdad. Lo normal es que quede quieto
+    mar3d    deja que la portada pinte el mar completo. Lo normal es que quede el sencillo: el otro gasta
+             mucho procesador y ya se revisa aparte, en escena.spec.mjs
 */
 export async function simular(destino, pagina, opciones = {}) {
   // Las claves de verdad que haya en js/config.js nunca se usan en las pruebas: así no tocan la base real
@@ -78,6 +80,10 @@ export async function simular(destino, pagina, opciones = {}) {
   }
 
   vigilar(pagina, s);
+  if (!opciones.mar3d) await destino.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) { return tipo === "webgl" ? null : original.call(this, tipo, ...resto); };
+  });
   if (opciones.relojVivo) await pagina.addInitScript((inicio) => {
     const Real = Date, corrido = inicio - Real.now();
     window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + corrido); } static now() { return Real.now() + corrido; } };

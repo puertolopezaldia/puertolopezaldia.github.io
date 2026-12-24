@@ -70,6 +70,7 @@
   --arena-escena: #e2c796;
   --cerro-lejos: #2b6f80;
   --cerro-cerca: #174f5c;
+  --luz-escena: #fff3d2; --alto-ola: 1; --sol-x: 70%;
 
   --radio: 22px;
   --curva: cubic-bezier(.2, .8, .2, 1);
@@ -175,7 +176,8 @@ button { font: inherit; }
   font: inherit; font-weight: 750; line-height: 1.2; text-align: center; text-decoration: none;
   cursor: pointer; touch-action: manipulation;
 }
-.boton:hover { filter: brightness(1.1); }
+/* Solo con ratón: en un celular el botón se quedaría aclarado después de tocarlo */
+@media (hover: hover) { .boton:hover { filter: brightness(1.1); } }
 .boton:active { transform: scale(.97); }
 .boton:disabled { opacity: .6; cursor: default; filter: none; transform: none; }
 .boton-whatsapp { background: var(--whatsapp); }
@@ -305,14 +307,40 @@ button { font: inherit; }
   background: linear-gradient(var(--cielo-alto) 0%, var(--cielo-medio) calc(var(--horizonte) * 84%), var(--cielo-bajo) calc(var(--horizonte) * 100%),
     var(--mar-hondo) calc(var(--horizonte) * 100%), var(--mar-claro) calc(var(--orilla) * 100%), var(--arena-escena) calc(var(--orilla) * 100%));
 }
-.sol { position: absolute; border-radius: 50%; background: #ffd9a0; box-shadow: 0 0 90px 30px rgb(255 190 120 / .45); transform: translate(-50%, -50%); }
+.sol { position: absolute; left: var(--sol-x); border-radius: 50%; background: #ffd9a0; box-shadow: 0 0 90px 30px rgb(255 190 120 / .45); transform: translate(-50%, -50%); }
 .sol-luna { background: rgb(255 255 255 / .07); box-shadow: inset 0 var(--fase) #eceee2, 0 0 70px 14px rgb(214 232 240 / .22); }
-/* El mar tapa la parte del sol que ya se hundió */
-.escena-olas { position: absolute; inset: calc(var(--horizonte) * 100%) 0 calc((1 - var(--orilla)) * 100% - 12px); overflow: hidden; background: linear-gradient(var(--mar-hondo), var(--mar-claro)); }
-.escena-olas svg { position: absolute; left: 0; width: 200%; height: 46%; }
-.escena-olas svg:nth-child(1) { top: 8%; height: 95%; fill: var(--mar-claro); opacity: .28; }
-.escena-olas svg:nth-child(2) { top: 38%; height: 75%; fill: var(--mar-claro); opacity: .42; }
-.escena-olas svg:nth-child(3) { bottom: -2px; height: 26px; fill: var(--arena-escena); }
+
+/*
+  El mar sencillo parece de papel: filas de olas, una delante de otra, cada vez más altas y más claras.
+  js/escena.js pone en --alto-ola la altura de verdad (1 es una ola de 1,6 m) y en --sol-x el lugar del sol.
+  También tapa la parte del sol que ya se hundió.
+*/
+.escena-olas { position: absolute; inset: calc(var(--horizonte) * 100%) 0 calc((1 - var(--orilla)) * 100% - 12px); overflow: hidden; background: var(--mar-hondo); }
+.escena-olas svg { position: absolute; left: 0; bottom: 0; width: 200%; fill: var(--mar-claro); stroke: var(--luz-escena); stroke-width: 1.5; }
+.escena-olas use { transform: scaleY(var(--alto-ola)); }
+.escena-olas .olas-1 { height: 96%; fill-opacity: .15; stroke-opacity: .10; }
+.escena-olas .olas-2 { height: 84%; fill-opacity: .20; stroke-opacity: .15; }
+.escena-olas .olas-3 { height: 65%; fill-opacity: .28; stroke-opacity: .20; }
+.escena-olas .olas-4 { height: 40%; fill-opacity: .40; stroke-opacity: .28; }
+.escena-olas .brillo { left: var(--sol-x); top: 0; width: 130px; height: 78%; margin-left: -65px; fill: none; stroke-width: 3; stroke-linecap: round; opacity: .6; }
+.escena-olas .brillo use, .escena-olas .espuma use, .escena-olas .orilla use { transform: none; }
+.sin-sol .brillo { display: none; }
+/* La espuma llega y se retira; la arena tapa el borde de abajo */
+.escena-olas .espuma { bottom: 3px; height: 27px; fill: var(--luz-escena); fill-opacity: .62; stroke: none; }
+.escena-olas .orilla { bottom: -1px; height: 22px; fill: var(--arena-escena); stroke: none; }
+/* Dos lluvias, una más lejos que la otra. Los tamaños son mitad y mitad para que se repitan sin saltos */
+/* La lluvia pasa por detrás del título: su color es suave para que las letras se sigan leyendo */
+.gotas {
+  --gota: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='320' fill='none' stroke='%23a9cfe2' stroke-opacity='.24' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='M16 8l-9 30M118 30l-10 34M62 76l-8 26M178 96l-9 30M96 142l-10 34M28 170l-8 26M150 196l-10 34M74 232l-9 30M190 248l-8 26M122 270l-10 34M40 286l-8 26'/%3E%3C/svg%3E");
+  position: absolute; inset: -320px -192px 0 0;
+  background: var(--gota), var(--gota) 61px 37px / 96px 160px;
+}
+.estrellas {
+  position: absolute; inset: 0 0 calc((1 - var(--horizonte)) * 100%); opacity: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='310' height='260' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath stroke-width='2.2' d='M24 38v.01M142 16v.01M268 62v.01M88 128v.01M214 154v.01M296 232v.01M46 214v.01'/%3E%3Cpath stroke-width='1.4' stroke-opacity='.7' d='M70 22v.01M196 40v.01M12 96v.01M118 78v.01M242 108v.01M164 118v.01M302 132v.01M36 160v.01M138 188v.01M248 200v.01M92 240v.01M190 236v.01'/%3E%3C/svg%3E");
+}
+/* Cuando ya se ve el mar pintado, el sencillo deja de gastar */
+.con-mar .escena-olas, .con-mar .gotas, .con-mar .sol, .con-mar .estrellas { visibility: hidden; }
 .cerros { position: absolute; left: 0; bottom: calc((1 - var(--horizonte)) * 100% - 1px); width: max(300px, 36%); height: auto; }
 .cerro-lejos { fill: var(--cerro-lejos); }
 .cerro-cerca { fill: var(--cerro-cerca); }
@@ -341,7 +369,7 @@ button { font: inherit; }
 .bote-ventana { fill: var(--vidrio); }
 .bote-farol { fill: var(--farol); }
 /* De noche, el farol alumbra el agua */
-[data-momento="noche"] .bote::before { content: ""; position: absolute; left: 66%; top: 12px; width: 70px; height: 110px; margin: -34px 0 0 -35px; background: radial-gradient(closest-side at 50% 34px, rgb(255 214 130 / .75), rgb(255 200 110 / .18) 45%, transparent), linear-gradient(rgb(255 205 120 / .30), transparent) 50% 100%/6px 46px no-repeat; }
+[data-momento="noche"] .bote::before { content: ""; position: absolute; left: 76.6%; top: 12px; width: 70px; height: 110px; margin: -34px 0 0 -35px; background: radial-gradient(closest-side at 50% 34px, rgb(255 214 130 / .75), rgb(255 200 110 / .18) 45%, transparent), linear-gradient(rgb(255 205 120 / .30), transparent) 50% 100%/6px 46px no-repeat; }
 [data-momento="noche"] .bote-barco::before { left: 48%; top: 5px; }
 
 .ave { position: absolute; left: -60px; top: calc(var(--horizonte) * 80%); width: 34px; color: #0a2c3c; }
@@ -505,6 +533,9 @@ button { font: inherit; }
 .reportar-ventana:not([open]) { display: none; }
 .reportar-ventana[open] { display: block; position: fixed; inset: 0; z-index: 2000; }
 .reportar-ventana::backdrop { background: rgb(4 28 41 / .72); }
+/* Con el teclado abierto, js/app.js le pone el alto y el lugar */
+.reportar-ventana.con-teclado { margin-block: 0; }
+.con-teclado .reportar-pie { padding-bottom: 14px; }
 .reportar { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100%; }
 /* En el primer paso manda el mapa; después, la pregunta */
 .reportar[data-paso="1"] { grid-template-rows: auto minmax(0, 1fr) auto auto; }
@@ -523,7 +554,10 @@ button { font: inherit; }
 .reportar-mapa .mapa-caja { height: 100%; }
 .reportar-mapa .mapa { height: clamp(112px, 21vh, 190px); min-height: 0; border-radius: 0; }
 .reportar[data-paso="1"] .reportar-mapa .mapa { height: 100%; }
-@media (max-width: 759px) { .reportar:not([data-paso="1"]) .leaflet-control-zoom { display: none; } }
+@media (max-width: 759px) {
+  .reportar:not([data-paso="1"]) .leaflet-control-zoom { display: none; }
+  .con-teclado .reportar-mapa { height: 0; overflow: hidden; }      /* queda poco espacio: manda la pregunta */
+}
 .reportar[data-paso="fin"] { grid-template-rows: auto minmax(0, 1fr) auto; }
 .reportar[data-paso="fin"] .reportar-mapa { display: none; }
 
@@ -582,7 +616,7 @@ button { font: inherit; }
 .reportar-pie { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
 .reportar-pie .boton { width: 100%; min-height: 62px; font-size: 1.1875rem; }
 /* Mientras falte algo, el botón no compite con la pregunta */
-.reportar.falta #paso-siguiente { background: var(--gris-fondo); color: var(--texto); }
+.reportar.falta #paso-siguiente { background: var(--gris-fondo); color: var(--texto); filter: none; }
 
 .paso-final { display: grid; justify-items: center; padding-top: 11vh; }
 .final-dibujo { width: 148px; height: 148px; fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
@@ -922,7 +956,8 @@ legend { padding: 0; }
 .presentacion h1 { max-width: 11em; margin-top: 10px; font-size: clamp(2.5rem, 11.6vw, 5.5rem); }
 .presentacion .lema { max-width: 27em; margin-top: 18px; }
 .presentacion .boton { min-height: 60px; margin-top: 24px; padding-inline: 30px; font-size: 1.1875rem; font-weight: 800; }
-.presentacion .sol { left: 76%; top: calc(var(--horizonte) * 100% - 20px); width: 108px; height: 108px; }
+.presentacion .escena { --sol-x: 76%; --luz-escena: #ffc38a; }
+.presentacion .sol { top: calc(var(--horizonte) * 100% - 20px); width: 108px; height: 108px; }
 .presentacion .bote { top: calc(var(--horizonte) * 100% - 18px); left: 66%; transform: scale(.66); }
 .presentacion .bote-coral { top: calc(var(--horizonte) * 100% + 10px); left: 22%; transform: scale(.78); }
 .parrafo { max-width: 36em; font-size: 1.1875rem; }
@@ -956,7 +991,9 @@ legend { padding: 0; }
 
 @media (min-width: 760px) {
   .portada.presentacion { --horizonte: .75; --orilla: .94; min-height: max(780px, min(100vh, 900px)); padding-block: 64px 70px; }
-  .presentacion .sol { left: 77%; top: calc(var(--horizonte) * 100% - 33px); width: 190px; height: 190px; }
+  .presentacion .escena { --sol-x: 77%; }
+  .presentacion .sol { top: calc(var(--horizonte) * 100% - 33px); width: 190px; height: 190px; }
+  .presentacion .brillo { width: 220px; margin-left: -110px; }
   .presentacion .bote { left: 87%; transform: scale(.8); }
   .presentacion .bote-coral { top: calc(var(--horizonte) * 100% + 34px); left: 58%; transform: scale(1.25); }
   .momentos { display: grid; grid-template-columns: 1fr 1fr; }
@@ -1066,9 +1103,21 @@ legend { padding: 0; }
   .ballena-gotas path:nth-child(3) { animation-delay: -1.2s; }
   .ballena-gotas { opacity: 1; }
   @keyframes gotear { 0% { opacity: 0; transform: translateY(-4px); } 20% { opacity: .9; } 85%, 100% { opacity: 0; transform: translateY(74px); } }
-  .escena-olas svg { animation: deriva 24s linear infinite; }
-  .escena-olas svg:nth-child(2) { animation-duration: 16s; animation-direction: reverse; }
-  .escena-olas svg:nth-child(3) { animation-duration: 12s; }
+  /* El mar sencillo: las filas de cerca van más rápido que las de lejos, y todas suben y bajan */
+  .con-mar .escena-olas, .con-mar .gotas, .con-mar .sol, .con-mar .estrellas { transition: visibility 0s 1.3s; }
+  .escena-olas svg { animation: deriva 70s linear infinite, vaiven 5s ease-in-out infinite alternate; }
+  .escena-olas .olas-2 { animation-duration: 52s, 4.4s; }
+  .escena-olas .olas-3 { animation-duration: 38s, 3.8s; }
+  .escena-olas .olas-4 { animation-duration: 26s, 3.2s; }
+  .escena-olas .brillo { animation: destello 2.1s ease-in-out infinite alternate; }
+  .escena-olas .brillo-2 { animation-delay: -2.1s; }
+  .escena-olas .espuma { animation: lamer 4.6s ease-in-out infinite alternate; }
+  .escena-olas .orilla { animation: none; }
+  .gotas { animation: llover .66s linear infinite; }
+  @keyframes vaiven { to { translate: 0 5px; } }
+  @keyframes destello { from { opacity: .12; } to { opacity: .8; } }
+  @keyframes lamer { from { opacity: .45; transform: translateY(5px); } to { opacity: 1; transform: translateY(-5px); } }
+  @keyframes llover { to { transform: translate3d(-192px, 320px, 0); } }
   .presentacion .bote svg { transform-origin: 50% 90%; animation: mecer 5.5s ease-in-out infinite alternate; }
   .presentacion .bote-coral svg { animation-duration: 4.2s; }
   @keyframes mecer { from { transform: translateY(-4px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
@@ -1132,7 +1181,7 @@ legend { padding: 0; }
   .fig-crece, .balde-agua { transition: transform .5s var(--curva); }
 
   /* js/app.js pone "fuera" en las partes que no se ven: ahí las animaciones se detienen y no gastan batería */
-  .fuera .ave, .fuera .ave svg, .fuera .escena-olas svg, .fuera .estado-datos::after, .fuera .como-dibujo *, .fuera .como-dibujo::after,
+  .fuera .ave, .fuera .ave svg, .fuera .escena-olas svg, .con-mar .escena-olas svg, .fuera .gotas, .con-mar .gotas, .fuera .estado-datos::after, .fuera .como-dibujo *, .fuera .como-dibujo::after,
   .fuera .guia-onda, .fuera .guia-dedo svg, .fuera .marca-pulso::before, .fuera .ballena-mar, .fuera .ballena-gotas path, .fuera .borde-olas { animation-play-state: paused; }
 
   /* Las secciones entran al bajar. Solo en los navegadores que lo hacen sin programas; en los demás ya están ahí. */

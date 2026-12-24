@@ -143,6 +143,30 @@ test("el botón «atrás» del celular cierra el formulario, no la página, y lo
   await expect(ventana).toBeHidden();
 });
 
+test("cuando sale el teclado del celular, el botón de seguir no queda tapado", async ({ page, abrir }) => {
+  await abrir(); await listo(page);
+  await mapa(page).click({ position: { x: 60, y: 250 } });
+  await page.getByRole("button", { name: "Reportar esta calle" }).click();
+  await pasoActual(page, 2);
+  await page.waitForTimeout(600);                         // la ventana termina de subir
+  const ventana = page.locator("#reportar-ventana"), campo = page.getByLabel("Calle o referencia"), boton = page.getByRole("button", { name: "Siguiente" });
+  // Así avisa el navegador cuánto queda libre encima del teclado. En el iPhone, además, la página se corre.
+  const quedaLibre = (alto, corrido) => page.evaluate(([alto, corrido]) => {
+    Object.defineProperties(window.visualViewport, { height: { configurable: true, get: () => alto }, offsetTop: { configurable: true, get: () => corrido } });
+    window.visualViewport.dispatchEvent(new Event("resize"));
+  }, [alto, corrido]);
+  const antes = await ventana.boundingBox();
+  await campo.focus();
+  await quedaLibre(400, 90);
+  const b = await boton.boundingBox(), c = await campo.boundingBox();
+  expect(b.y + b.height).toBeLessThanOrEqual(490);
+  expect(c.y).toBeGreaterThanOrEqual(90);
+  expect(c.y + c.height).toBeLessThanOrEqual(b.y);
+  // Al guardarse el teclado, la ventana vuelve a su tamaño
+  await quedaLibre(page.viewportSize().height, 0);
+  expect(await ventana.boundingBox()).toEqual(antes);
+});
+
 test("solo con el teclado también se puede reportar", async ({ page, abrir }) => {
   await abrir(); await listo(page);
   await mapa(page).focus();

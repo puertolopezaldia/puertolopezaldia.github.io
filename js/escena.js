@@ -328,10 +328,12 @@ window.Escena = (function () {
   const TOPE_DE_PUNTOS = matchMedia("(pointer: coarse)").matches ? 460000 : 950000;
   const MIRA = 252;                    // hacia dónde se mira: al oeste, un poco hacia el sur
   let gl = null, lienzo = null, marco = null, lugar = {}, botes = [];
-  let pedido = 0, visible = true, quieto = false, sencillo = false, probado = false, ultimo = 0, reloj = 0;
+  let pedido = 0, visible = true, quieto = false, sencillo = false, probado = false, intentos = 0, probarDesde = 0, ultimo = 0, reloj = 0;
   let medidas = [], medirDesde = 0, detalle = 1, tam = [0, 0], modo = null;
   // Lo que se quiere mostrar y lo que se está mostrando: se pasa de uno a otro poco a poco
   let meta = null, actual = null;
+
+  const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
   // Preparar el programa puede tardar en un celular sencillo. Se le encarga a la tarjeta
   // gráfica y se pregunta de rato en rato si ya terminó, para no trabar la página.
@@ -348,7 +350,12 @@ window.Escena = (function () {
     });
     nuevo.linkProgram(programa);
     const aparte = nuevo.getExtension("KHR_parallel_shader_compile");
-    while (aparte && !nuevo.isContextLost() && !nuevo.getProgramParameter(programa, aparte.COMPLETION_STATUS_KHR)) await new Promise((listo) => setTimeout(listo, 40));
+    nuevo.flush();
+    await esperar(300);
+    if (aparte) while (!nuevo.isContextLost() && !nuevo.getProgramParameter(programa, aparte.COMPLETION_STATUS_KHR)) await esperar(40);
+    // Firefox y Safari no saben avisar, y si se les pregunta antes de tiempo se traban hasta terminar.
+    // Se les deja el encargo y se vuelve después: mientras tanto se ve el mar sencillo.
+    else await esperar(2600);
     if (!nuevo.getProgramParameter(programa, nuevo.LINK_STATUS)) throw new Error(partes.map((s) => nuevo.getShaderInfoLog(s)).join(" ") || "no se pudo armar el programa");
     gl = nuevo;
     gl.useProgram(programa);
@@ -398,23 +405,20 @@ window.Escena = (function () {
     const lluvia = codigo === null || codigo < 51 ? 0
       : codigo >= 95 || [65, 67, 82].includes(codigo) ? 1 : [55, 63, 81].includes(codigo) ? .62 : .32;
     const pintura = colores(alto, nubes);
-    // Posición en la pantalla: a los lados según el rumbo, hacia arriba según la altura
+    // Qué tan a la izquierda o a la derecha se ve, según hacia dónde queda
     const aspecto = tam[0] / Math.max(1, tam[1]);
-    const enPantalla = (astro) => {
-      const dif = ((astro.rumbo - MIRA + 540) % 360) - 180;
-      return [limitar(dif / 62, -.34, .34) * aspecto, limitar(astro.altura / 90, -.05, 1)];
-    };
+    const aUnLado = (astro) => limitar((((astro.rumbo - MIRA + 540) % 360) - 180) / 62, -.34, .34) * aspecto;
     let astro = [0, .6, 0, 0], fase = 0;
     const deDia = alto > -7;
     if (deDia) {
-      const [x, y] = enPantalla(a.sol), tarde = a.sol.rumbo > 180;
+      const tarde = a.sol.rumbo > 180;
       // El sol solo se ve por la tarde: en la mañana sale por los cerros, detrás de quien mira
       const brillo = limitar((alto + 7) / 9, 0, 1) * (tarde ? 1 : .35);
       const bajo = tarde && alto < 10;
-      astro = [tarde ? x : aspecto * .22, bajo ? alto * .0058 : .55, bajo ? .032 : 0, brillo * (1 - nubes * .72)];
+      astro = [tarde ? aUnLado(a.sol) : aspecto * .22, bajo ? alto * .0058 : .55, bajo ? .032 : 0, brillo * (1 - nubes * .72)];
     } else if (a.luna.altura > -1) {
       // Siempre a la derecha y no muy arriba, para que no quede detrás de las letras
-      const x = aspecto * .30 + enPantalla(a.luna)[0] * .16;
+      const x = aspecto * .30 + aUnLado(a.luna) * .16;
       const y = .036 + .080 * Math.sqrt(limitar(a.luna.altura, 0, 90) / 90);
       const luz = .25 + .75 * a.iluminada;
       astro = [x, y, .033, luz * .80 * (1 - nubes * .66) * limitar((a.luna.altura + 1) / 6, 0, 1)];
@@ -424,7 +428,7 @@ window.Escena = (function () {
     return {
       // En el dibujo la ola va un poco más baja que la real para que no tape el horizonte
       ola: [altura * .58, 2 * Math.PI / limitar(d.periodo || 10, 5, 20), limitar(((d.direccion === null ? 250 : d.direccion) - MIRA) / 60, -1, 1), limitar((altura - .7) / 2.1, 0, 1)],
-      colores: pintura.lista.flat(), astro, fase,
+      altura, colores: pintura.lista.flat(), astro, fase,
       ambiente: [nubes, lluvia, pintura.estrellas], tormenta: codigo !== null && codigo >= 95, noche: alto < -4, alto
     };
   }
@@ -488,8 +492,8 @@ window.Escena = (function () {
     reloj += Math.min(paso, 100) / 1000;
     acercar(Math.min(1, paso / 900));
     moverBotes(reloj);
-    if (gl && !probado) probarFuerza();
-    if (!gl) return;
+    if (gl && !probado && ahora > probarDesde) probarFuerza();
+    if (!gl || !probado) return;
     pintar(reloj);
     marco.classList.add("con-mar");
     if (ahora > medirDesde) vigilar(paso);
@@ -498,7 +502,6 @@ window.Escena = (function () {
   // Justo antes del primer cuadro: cuánto demora en pintar una franja del mar, que es lo que da
   // más trabajo. Leer un punto obliga a la tarjeta gráfica a terminar: así se sabe el tiempo de verdad.
   function probarFuerza() {
-    probado = true;
     const franja = Math.max(1, Math.round(lienzo.height / 6)), punto = new Uint8Array(4);
     const demora = (y, alto) => {
       const antes = performance.now();
@@ -512,8 +515,13 @@ window.Escena = (function () {
     demora(mar, 2);                                          // la primera vez siempre tarda más: no cuenta
     const cuadro = Math.min(demora(mar, franja), demora(mar, franja)) * 6;
     gl.disable(gl.SCISSOR_TEST);
+    if (cuadro > 40) {
+      // Quizás no es lento: solo está ocupado abriendo la página. Se prueba tres veces antes de rendirse.
+      if (++intentos === 3 || cuadro > 250) marSencillo(); else probarDesde = performance.now() + 1200;
+      return;
+    }
+    probado = true;
     medirDesde = performance.now() + 2500;                   // al principio la página todavía está cargando lo demás
-    if (cuadro > 40) return marSencillo();
     detalle = limitar(detalle * 12 / cuadro, .5, 1);         // 12 milésimas dejan tiempo de sobra para deslizar la página
     if (detalle < 1) medir();
   }
@@ -558,7 +566,7 @@ window.Escena = (function () {
   function pintarColores() {
     const color = (i) => meta.colores.slice(i * 3, i * 3 + 3);
     const lista = {
-      "--cielo-alto": color(0), "--cielo-medio": color(1), "--cielo-bajo": color(2), "--mar-hondo": color(3), "--mar-claro": color(4), "--arena-escena": color(6),
+      "--cielo-alto": color(0), "--cielo-medio": color(1), "--cielo-bajo": color(2), "--mar-hondo": color(3), "--mar-claro": color(4), "--luz-escena": color(5), "--arena-escena": color(6),
       // Los cerros de lejos toman el color del horizonte; los de cerca, el del mar
       "--cerro-lejos": mezclar(color(2), color(3), .58), "--cerro-cerca": mezclar(color(2), color(3), .86).map((v) => v * .82)
     };
@@ -566,15 +574,25 @@ window.Escena = (function () {
     if (String(texto) === puestos) return;
     puestos = String(texto);
     for (const el of document.querySelectorAll(".menu, .portada")) for (const [nombre, valor] of texto) el.style.setProperty(nombre, valor);
+    // Y la barra del navegador toma el color del menú: así el cielo empieza desde arriba del todo
+    for (const el of document.querySelectorAll('meta[name="theme-color"]')) el.content = texto[0][1];
   }
 
-  // El sol o la luna del mar sencillo. La luna lleva la parte iluminada que tiene hoy.
-  function ponerSol() {
-    const el = marco.querySelector(".sol"), [x, y, radio] = meta.astro, [ancho, alto] = tam, d = 2 * radio * alto;
-    el.hidden = !radio || meta.ambiente[0] > .7;
-    el.classList.toggle("sol-luna", meta.fase !== 0);
-    Object.assign(el.style, { left: (x * alto + ancho / 2).toFixed(1) + "px", top: ((1 - horizonte - y) * alto).toFixed(1) + "px", width: d.toFixed(1) + "px", height: d.toFixed(1) + "px" });
-    el.style.setProperty("--fase", (-meta.fase * d).toFixed(1) + "px");
+  // Los datos de verdad en el mar sencillo: la altura de las olas, la lluvia, las estrellas y
+  // el sol o la luna, que lleva la parte iluminada que tiene hoy.
+  function ponerSencillo() {
+    const sol = marco.querySelector(".sol"), gotas = marco.querySelector(".gotas");
+    const [x, y, radio] = meta.astro, [ancho, alto] = tam, d = 2 * radio * alto, lluvia = meta.ambiente[1];
+    marco.style.setProperty("--alto-ola", limitar(meta.altura / 1.6, .45, 1.9).toFixed(2));
+    marco.style.setProperty("--sol-x", (x * alto + ancho / 2).toFixed(1) + "px");
+    gotas.hidden = !lluvia;
+    gotas.style.opacity = lluvia;
+    marco.querySelector(".estrellas").style.opacity = (meta.ambiente[2] * (1 - meta.ambiente[0])).toFixed(2);
+    sol.hidden = !radio || meta.ambiente[0] > .7;
+    marco.classList.toggle("sin-sol", sol.hidden);
+    sol.classList.toggle("sol-luna", meta.fase !== 0);
+    Object.assign(sol.style, { top: ((1 - horizonte - y) * alto).toFixed(1) + "px", width: d.toFixed(1) + "px", height: d.toFixed(1) + "px" });
+    sol.style.setProperty("--fase", (-meta.fase * d).toFixed(1) + "px");
   }
 
   /*
@@ -590,7 +608,7 @@ window.Escena = (function () {
     marco.classList.toggle("sin-botes", !!datos.peligro);
     marco.dataset.momento = meta.noche ? "noche" : meta.alto < 12 ? "tarde" : "dia";
     if (!tam[1]) return;                                     // todavía no se sabe el tamaño: sigue al medir
-    ponerSol();
+    ponerSencillo();
     if (!actual) actual = { ...meta };
     if (quieto) fija(); else seguir();
   }
@@ -606,7 +624,7 @@ window.Escena = (function () {
     if (modo) mostrar(modo);
     const empezar = () => {
       if (sencillo) return;
-      probado = false;
+      probado = false; intentos = 0;
       preparar().then(() => { if (quieto) fija(); else seguir(); }, (error) => console.warn("La portada queda con el mar sencillo:", error));
     };
     // Primero los datos, después el adorno
