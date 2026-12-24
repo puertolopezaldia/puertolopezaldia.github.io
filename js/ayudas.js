@@ -1,0 +1,219 @@
+/*
+  AYUDAS: funciones pequeñas que usan la página (app.js) y el panel (moderar.js)
+
+  Índice:
+   1. Crear elementos en pantalla
+   2. Guardar en el celular y pedir datos por internet
+   3. Fechas y números (siempre con la hora de Ecuador)
+   4. Hablar con Supabase
+
+  REGLA DE SEGURIDAD: todo texto que venga de vecinos, de datos.json o de una
+  API se pone con crear() o con textContent. Nunca uses innerHTML con esos
+  datos: alguien podría escribir código en el nombre de una calle.
+*/
+window.Ayudas = (function () {
+  "use strict";
+
+  const C = window.CONFIG || {};
+
+  /* ========== 1. CREAR ELEMENTOS ========== */
+
+  const $ = (id) => document.getElementById(id);
+
+  // crear("p", { class: "nota" }, "texto", otroElemento)
+  // Los textos entran como texto, nunca como código: por eso es seguro.
+  // Los atributos que empiezan con "on" son acciones: { onclick: miFuncion }
+  function crear(etiqueta, atributos, ...hijos) {
+    const el = document.createElement(etiqueta);
+    for (const [nombre, valor] of Object.entries(atributos || {})) {
+      if (valor === null || valor === undefined || valor === false) continue;
+      if (nombre.startsWith("on")) el.addEventListener(nombre.slice(2), valor);
+      else el.setAttribute(nombre, valor === true ? "" : valor);
+    }
+    el.append(...hijos.flat().filter((h) => h !== null && h !== undefined && h !== false));
+    return el;
+  }
+
+  // Los dibujos están al inicio de index.html, con id "i-nombre"
+  function icono(nombre) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icono");
+    svg.setAttribute("aria-hidden", "true");
+    const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    uso.setAttribute("href", "#i-" + nombre);
+    svg.append(uso);
+    return svg;
+  }
+
+  // Solo se aceptan enlaces que empiecen con http
+  const enlaceSeguro = (url) => (/^https?:\/\//i.test(url || "") ? url : null);
+  // "(05) 230-0000" → "052300000"
+  const soloNumeros = (telefono) => String(telefono || "").replace(/[^\d+]/g, "");
+  const esNumero = (v) => typeof v === "number" && Number.isFinite(v);
+
+  /* ========== 2. GUARDAR Y PEDIR DATOS ========== */
+
+  // Guarda y lee en el celular. Si el navegador no lo permite, no pasa nada.
+  const caja = {
+    leer(clave) {
+      try { return JSON.parse(localStorage.getItem("plad_" + clave)); } catch { return null; }
+    },
+    guardar(clave, valor) {
+      try { localStorage.setItem("plad_" + clave, JSON.stringify(valor)); return true; } catch { return false; }
+    }
+  };
+
+  // Pide datos por internet con un tiempo máximo de espera (15 segundos si no se dice otro).
+  // Si falla, el error dice si fue por falta de red (sinRed) o qué respondió (estado).
+  async function pedir(url, opciones, espera) {
+    const control = new AbortController();
+    const reloj = setTimeout(() => control.abort(), espera || 15000);
+    let respuesta, texto;
+    try {
+      respuesta = await fetch(url, { ...opciones, signal: control.signal });
+      texto = await respuesta.text();
+    } catch {
+      throw Object.assign(new Error("Sin conexión"), { sinRed: true });
+    } finally {
+      clearTimeout(reloj);
+    }
+    let datos = null;
+    try { datos = texto ? JSON.parse(texto) : null; } catch {
+      if (respuesta.ok) throw Object.assign(new Error("Respuesta que no se entiende"), { malEscrito: true });
+    }
+    if (!respuesta.ok) throw Object.assign(new Error("Error " + respuesta.status), { estado: respuesta.status, datos });
+    return datos;
+  }
+
+  // Pide datos nuevos con la función "buscar" y los guarda en el celular.
+  // Si no se puede, devuelve los últimos guardados y lo dice con viejo: true.
+  async function traer(clave, buscar) {
+    try {
+      const nuevo = { datos: await buscar(), momento: Date.now() };
+      caja.guardar(clave, nuevo);
+      return { ...nuevo, viejo: false };
+    } catch (error) {
+      const guardado = caja.leer(clave);
+      const falla = { viejo: true, sinRed: !!error.sinRed, malEscrito: !!error.malEscrito };
+      if (guardado && guardado.datos) return { ...guardado, ...falla };
+      return { datos: null, momento: null, ...falla };
+    }
+  }
+
+  // Un número al azar que no se repite: "0f3c9a52-..."
+  function idNuevo() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    // Para celulares viejos que no lo tienen
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    const h = [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+    return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-");
+  }
+
+  /* ========== 3. FECHAS Y NÚMEROS ========== */
+
+  const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+  const dos = (n) => String(n).padStart(2, "0");
+  const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+  // Fecha con la hora de Ecuador, aunque el celular esté puesto en otro país.
+  // Ecuador está siempre 300 minutos detrás de la hora universal.
+  function enEcuador(ms) {
+    const d = new Date(ms);
+    return new Date(d.getTime() + (d.getTimezoneOffset() - 300) * 60000);
+  }
+  const ahora = () => enEcuador(Date.now());
+
+  // Se arman a mano. Nunca con toISOString(): de noche daría la fecha de mañana.
+  const textoFecha = (d) => d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
+  const textoHora = (d) => dos(d.getHours()) + ":" + dos(d.getMinutes());
+  const textoFechaHora = (d) => textoFecha(d) + "T" + textoHora(d);
+  const hoy = () => textoFecha(ahora());
+
+  // "2026-12-24" se parte a mano: new Date("2026-12-24") la leería en otra zona horaria
+  function partirFecha(texto) {
+    const [a, m, d] = String(texto).split("-").map(Number);
+    return new Date(a, m - 1, d);
+  }
+  function sumarDias(fecha, n) {
+    const d = partirFecha(fecha);
+    d.setDate(d.getDate() + n);
+    return textoFecha(d);
+  }
+  function nombreDia(fecha) {
+    if (fecha === hoy()) return "Hoy";
+    if (fecha === sumarDias(hoy(), 1)) return "Mañana";
+    if (fecha === sumarDias(hoy(), -1)) return "Ayer";
+    return mayuscula(DIAS[partirFecha(fecha).getDay()]);
+  }
+  function fechaLarga(d) {
+    return mayuscula(DIAS[d.getDay()]) + " " + d.getDate() + " de " + MESES[d.getMonth()] + " de " + d.getFullYear();
+  }
+  const fechaCorta = (fecha) => partirFecha(fecha).getDate() + " de " + MESES[partirFecha(fecha).getMonth()];
+
+  // "hace 3 horas". Recibe la fecha tal como llega de la base de datos.
+  function haceCuanto(fecha) {
+    const minutos = Math.floor((Date.now() - new Date(fecha).getTime()) / 60000);
+    if (!(minutos >= 2)) return "hace un momento";
+    if (minutos < 60) return "hace " + minutos + " min";
+    const horas = Math.floor(minutos / 60);
+    if (horas < 24) return "hace " + horas + " h";
+    const dias = Math.floor(horas / 24);
+    return dias === 1 ? "hace 1 día" : "hace " + dias + " días";
+  }
+
+  // 2.3 → "2,3"
+  function numero(valor, decimales) {
+    return valor.toLocaleString("es-EC", { minimumFractionDigits: decimales || 0, maximumFractionDigits: decimales || 0 });
+  }
+  // \u00a0 es un espacio que no deja separar el número de su unidad en dos renglones
+  const metros = (v) => numero(v, 1) + "\u00a0m";
+  const milimetros = (v) => v.toLocaleString("es-EC", { maximumFractionDigits: v < 10 ? 1 : 0 }) + "\u00a0mm";
+  const grados = (v, dec) => numero(v, dec || 0) + "\u00a0°C";
+
+  /* ========== 4. HABLAR CON SUPABASE ========== */
+
+  // Protección: si alguien pega por error la clave SECRETA en config.js,
+  // la página no la usa y avisa.
+  function esClaveSecreta(clave) {
+    if (/^sb_secret_/.test(clave)) return true;
+    try { return JSON.parse(atob(clave.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role"; } catch { return false; }
+  }
+  const clave = String(C.SUPABASE_CLAVE || "").trim();
+  const direccion = String(C.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const claveSecreta = esClaveSecreta(clave);
+  // Sin Supabase configurado, la página funciona en modo de demostración
+  const conSupabase = /^https:\/\/./.test(direccion) && !!clave && !claveSecreta;
+
+  // token es la sesión de un moderador. Los vecinos no lo tienen.
+  function supabase(ruta, opciones, token, espera) {
+    const cabeceras = { apikey: clave, ...(opciones && opciones.headers) };
+    if (token) cabeceras.Authorization = "Bearer " + token;
+    // Solo las claves antiguas (empiezan con eyJ) van también en Authorization
+    else if (clave.startsWith("eyJ")) cabeceras.Authorization = "Bearer " + clave;
+    return pedir(direccion + ruta, { ...opciones, headers: cabeceras }, espera);
+  }
+  // Arma un pedido que lleva datos. "return=minimal" pide que no devuelva nada.
+  const conDatos = (metodo, datos) => ({
+    method: metodo,
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify(datos)
+  });
+
+  const nombreMini = (foto) => foto.replace(/\.jpg$/, "-mini.jpg");
+  // Dirección pública de una foto. Si el nombre no es de los nuestros, no se usa.
+  const urlFoto = (nombre) => (/^[a-z0-9-]{8,64}\.jpg$/.test(nombre || "")
+    ? direccion + "/storage/v1/object/public/fotos/" + nombre : null);
+
+  return {
+    $, crear, icono, enlaceSeguro, soloNumeros, esNumero,
+    caja, pedir, traer, idNuevo,
+    MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
+    sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto,
+    numero, metros, milimetros, grados,
+    conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
+  };
+})();

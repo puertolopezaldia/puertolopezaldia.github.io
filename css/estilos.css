@@ -2,10 +2,11 @@
   ESTILOS DE "PUERTO LÓPEZ AL DÍA"
 
   Índice:
-   1. Colores            5. Emergencia y avisos     9. Mapa
-   2. Base               6. Fichas y días          10. Servicios y turismo
-   3. Botones            7. Gráficos               11. Pie de página
-   4. Cabecera y menú    8. Pastillas              12. Pantallas grandes
+   1. Colores            6. Fichas y días          11. Reportes recientes
+   2. Base               7. Gráficos               12. Servicios y turismo
+   3. Botones            8. Pastillas              13. Directorio
+   4. Cabecera y menú    9. Mapa                   14. Pie de página
+   5. Emergencia        10. Formularios            15. Pantallas grandes
 
   Los colores de nivel (verde, amarillo y rojo) siempre van con un texto al
   lado: hay personas que no los distinguen.
@@ -311,10 +312,12 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 
 /* ===== 9. MAPA ===== */
 .mapa {
+  --alto-mapa: max(57vh, 300px);     /* lo usa la ventana de los reportes para no ser más alta que el mapa */
   position: relative; isolation: isolate; z-index: 0;
   height: 57vh; height: 57svh; min-height: 300px; margin-top: 12px;
   border: 1px solid var(--borde-campo); border-radius: 12px; overflow: hidden; background: #cfe3ec;
 }
+@supports (height: 1svh) { .mapa { --alto-mapa: max(57svh, 300px); } }
 .mapa-aviso { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100%; padding: 20px; color: #14303c; font-weight: 650; text-align: center; }
 /* Llevan ".mapa.leaflet-container" delante para ganarle a la hoja de estilos de Leaflet */
 .mapa.leaflet-container { font: inherit; background: #cfe3ec; }
@@ -323,11 +326,15 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 .mapa.leaflet-container .leaflet-control-attribution a, .mapa.leaflet-container .leaflet-bar a { color: #0b4f6c; }
 .mapa.leaflet-container .leaflet-popup-content-wrapper, .mapa.leaflet-container .leaflet-popup-tip { background: var(--tarjeta); color: var(--texto); }
 .mapa.leaflet-container .leaflet-popup-content-wrapper { border-radius: 12px; }
-.mapa.leaflet-container .leaflet-popup-content { margin: 14px 16px; font-size: 1rem; line-height: 1.4; }
+/* La ventana nunca es más alta que el mapa: si no cabe, se desliza por dentro */
+.mapa.leaflet-container .leaflet-popup-content { max-height: calc(var(--alto-mapa) - 84px); margin: 14px 16px; overflow-y: auto; font-size: 1rem; line-height: 1.4; }
+/* Los botones de acercar se apartan mientras hay una ventana abierta, para no taparla */
+.mapa.con-ventana .leaflet-control-zoom { visibility: hidden; }
+.mapa.leaflet-container .leaflet-popup-content p { margin: 0; }
 .mapa.leaflet-container .leaflet-popup-content a { color: var(--enlace); }
 .mapa.leaflet-container a.leaflet-popup-close-button { width: 44px; height: 44px; font-size: 24px; line-height: 44px; color: var(--texto); }
-.ventana { display: grid; gap: 5px; padding-right: 26px; }
-.ventana-titulo { font-size: 1.125rem; font-weight: 800; line-height: 1.25; }
+.ventana { display: grid; gap: 5px; }
+.ventana-titulo { padding-right: 28px; font-size: 1.125rem; font-weight: 800; line-height: 1.25; }
 @media (prefers-color-scheme: dark) {
   .mapa .leaflet-tile-pane { filter: brightness(.78) contrast(1.08); }
 }
@@ -341,7 +348,121 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 .raya { width: 26px; height: 5px; border-radius: 3px; }
 .raya-rio { background: var(--rio); }
 
-/* ===== 10. SERVICIOS Y TURISMO ===== */
+/* La bola de color de cada reporte: verde, amarilla o roja, con borde blanco */
+.bola { flex: none; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: var(--borde-campo); box-shadow: 0 0 0 1px var(--borde-campo); }
+.bola[data-gravedad="1"] { background: var(--verde); }
+.bola[data-gravedad="2"] { background: var(--amarillo); }
+.bola[data-gravedad="3"] { background: var(--rojo); }
+.pin path { fill: var(--coral); stroke: #fff; stroke-width: 2; }
+.ventana-gravedad { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.ventana-cuando { color: var(--suave); }
+.ventana-foto { display: block; width: 100%; height: 170px; object-fit: cover; border-radius: 8px; background: var(--gris-fondo); }
+
+/* ===== 10. FORMULARIOS ===== */
+input[type="text"], input[type="search"], input[type="tel"], input[type="email"], select, textarea {
+  display: block; width: 100%; min-height: 50px; padding: 11px 13px;
+  border: 2px solid var(--borde-campo); border-radius: 10px;
+  background: var(--tarjeta); color: var(--texto); font: inherit;    /* 17 px: con menos de 16, el iPhone agranda la pantalla */
+}
+textarea { min-height: 84px; resize: vertical; }
+::placeholder { color: var(--suave); opacity: 1; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; }
+.campo-titulo { display: block; margin: 16px 0 6px; font-weight: 700; }
+.error { margin-top: 8px; color: var(--n3); font-weight: 700; }
+.mensaje { margin-top: 12px; font-weight: 700; }
+.mensaje:empty { display: none; }
+.mensaje[data-tipo="bien"] { color: var(--n1); }
+.mensaje[data-tipo="mal"] { color: var(--n3); }
+/* El campo trampa queda fuera de la pantalla */
+.trampa { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.reportar, .tarjeta-formulario {
+  position: relative; padding: 20px 16px; border: 1px solid var(--borde); border-radius: 14px; background: var(--arena);
+}
+.seccion .reportar h3 { margin: 0; font-size: 1.625rem; font-weight: 800; letter-spacing: -.015em; }
+.reportar h3:focus { outline: none; }
+.pasos { display: grid; gap: 24px; margin-top: 18px; counter-reset: paso; }
+.paso { counter-increment: paso; }
+.paso-titulo { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 1.1875rem; font-weight: 750; line-height: 1.25; }
+.paso-titulo::before {
+  content: counter(paso); flex: none; display: grid; place-items: center; width: 32px; height: 32px;
+  border-radius: 50%; background: var(--azul); color: #fff; font-size: 1.0625rem; font-weight: 800;
+}
+.paso .boton { margin-top: 10px; }
+.paso .boton-foto { margin-top: 0; }
+
+/* Los círculos de elegir se esconden y se pinta el texto como botón */
+.opcion input, .gravedad input, .boton-foto input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.opcion { position: relative; min-height: 46px; cursor: pointer; }
+.opcion span {
+  display: flex; align-items: center; min-height: 46px; padding: 8px 15px;
+  border: 2px solid var(--borde-campo); border-radius: 999px; background: var(--tarjeta); font-weight: 650;
+}
+.opcion input:checked + span { background: var(--azul); border-color: var(--azul); color: #fff; }
+.opcion input:focus-visible + span, .gravedad input:focus-visible + span { outline: 3px solid var(--foco); outline-offset: 3px; }
+.boton-foto { position: relative; }
+.boton-foto:focus-within { outline: 3px solid var(--foco); outline-offset: 3px; }
+
+.gravedades { display: grid; gap: 9px; }
+.gravedad { position: relative; cursor: pointer; }
+.gravedad span {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 10px 14px;
+  border: 4px solid transparent; border-radius: 12px; font-size: 1.1875rem; font-weight: 800; text-align: center; line-height: 1.2;
+}
+.gravedad[data-gravedad="1"] span { background: var(--verde); color: #04210f; }
+.gravedad[data-gravedad="2"] span { background: var(--amarillo); color: #2b1c00; }
+.gravedad[data-gravedad="3"] span { background: var(--rojo); color: #fff; }
+/* El elegido lleva borde grueso y un visto: no depende solo del color */
+.gravedad input:checked + span { border-color: var(--texto); }
+.gravedad input:checked + span::before { content: "✓"; font-size: 1.375rem; font-weight: 900; }
+
+.vista-previa { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.vista-previa img { width: 150px; height: 112px; object-fit: cover; border-radius: 10px; background: var(--gris-fondo); }
+.reportar .boton-coral { min-height: 58px; margin-top: 18px; font-size: 1.1875rem; font-weight: 800; }
+
+.flotante {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1050;
+  display: flex; align-items: center; min-height: 56px; padding: 0 22px;
+  border: 2px solid #fff; border-radius: 999px; background: var(--coral); color: var(--coral-texto);
+  font-size: 1.125rem; font-weight: 800; text-decoration: none; box-shadow: 0 3px 12px rgb(0 0 0 / .35);
+}
+
+/* ===== 11. REPORTES RECIENTES ===== */
+.calles { display: grid; gap: 28px; }
+.calles > * { min-width: 0; }
+.aviso:not([hidden]) + .calles { margin-top: 16px; }
+.recientes { scroll-margin-top: 70px; }
+.seccion .recientes h3 { margin-top: 0; }
+.reportes { display: grid; gap: 12px; }
+.vacio { color: var(--suave); }
+.reporte { border: 1px solid var(--borde); border-radius: 12px; background: var(--tarjeta); overflow: hidden; }
+.reporte-abrir {
+  display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 14px 14px 8px;
+  border: 0; background: none; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer;
+}
+.reporte-abrir:focus-visible { outline-offset: -4px; }
+.reporte-abrir .bola { margin-top: 1px; }
+.reporte-texto { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.reporte-texto strong { font-weight: 750; }
+.reporte-gravedad { font-weight: 600; }
+.reporte-cuando { color: var(--suave); font-size: 1rem; }
+.reporte-mini { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--gris-fondo); }
+.votos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reporte .votos { padding: 4px 14px 14px; }
+.ventana .votos { margin-top: 6px; }
+.boton-voto {
+  min-height: 44px; padding: 6px 14px; border: 2px solid var(--borde-campo); border-radius: 10px;
+  background: transparent; color: var(--texto); font: inherit; font-size: 1rem; font-weight: 650; cursor: pointer;
+}
+.boton-voto:disabled { cursor: default; opacity: .6; }
+.boton-voto[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; opacity: 1; }
+.votos-mensaje { font-size: 1rem; font-weight: 650; }
+.votos-mensaje:empty { display: none; }
+.recientes > .boton { margin-top: 14px; }
+
+/* ===== 12. SERVICIOS Y TURISMO ===== */
 .farmacia { display: grid; gap: 12px; padding: 18px; border-radius: 12px; background: var(--azul); color: #fff; --foco: #fff; }
 .farmacia-titulo { display: flex; align-items: center; gap: 9px; font-size: 1.1875rem; font-weight: 800; }
 .farmacia-local { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
@@ -356,14 +477,29 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 .turismo { display: grid; gap: 22px; }
 .turismo-lugar h3 { margin-top: 0; margin-bottom: 4px; }
 
-/* ===== 11. PIE DE PÁGINA ===== */
+/* ===== 13. DIRECTORIO ===== */
+#directorio-filtros .campo-titulo { margin-top: 0; }
+#directorio-filtros .pastillas { margin-top: 12px; }
+#directorio-filtros input { max-width: 460px; }
+.negocios { display: grid; gap: 12px; margin-top: 14px; }
+.negocio { display: grid; align-content: start; gap: 3px; padding: 16px; border: 1px solid var(--borde); border-radius: 12px; background: var(--tarjeta); }
+.negocio-nombre { font-size: 1.1875rem; font-weight: 750; line-height: 1.25; }
+.negocio-categoria { color: var(--suave); font-weight: 600; }
+.negocio-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.inscribir { margin-top: 18px; }
+.inscribir > summary { min-height: 50px; font-size: 1.125rem; font-weight: 750; }
+.tarjeta-formulario { max-width: 560px; margin-top: 6px; }
+.tarjeta-formulario .campo-titulo:first-child { margin-top: 0; }
+.tarjeta-formulario .boton { margin-top: 14px; }
+
+/* ===== 14. PIE DE PÁGINA ===== */
 .pie { padding-block: 32px 110px; background: var(--azul-menu); color: #f6ead3; --enlace: #fff; --foco: #fff; }
 .pie .ancho { display: grid; gap: 14px; }
 .pie-aviso { font-size: 1.1875rem; line-height: 1.4; color: #fff; }
 .pie-enlaces { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .pie-enlaces a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
 
-/* ===== 12. PANTALLAS GRANDES ===== */
+/* ===== 15. PANTALLAS GRANDES ===== */
 @media (min-width: 760px) {
   .ancho { padding-inline: 28px; }
   .menu ul { padding-inline: 17px; }
@@ -380,4 +516,13 @@ a { color: var(--enlace); text-underline-offset: 3px; }
   .grafico-area { height: 230px; }
   .barras { gap: 2px; }
   .turismo { grid-template-columns: 1fr 1fr; gap: 28px 48px; }
+  .negocios { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .reportar, .tarjeta-formulario { padding: 26px 24px; }
+  .gravedades { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 980px) {
+  /* El mapa y la lista a la izquierda, el formulario a la derecha */
+  .calles { grid-template-columns: 1.3fr 1fr; gap: 32px 40px; align-items: start; }
+  .reportar { grid-column: 2; grid-row: 1 / span 2; }
+  .recientes { grid-column: 1; }
 }

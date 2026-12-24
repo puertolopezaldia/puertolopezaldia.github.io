@@ -25,6 +25,7 @@
   <!-- El mapa (Leaflet) lo carga js/app.js al final, para que los niveles aparezcan primero. -->
   <script src="js/config.js" defer></script>
   <script src="js/niveles.js" defer></script>
+  <script src="js/ayudas.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -41,6 +42,7 @@
   <symbol id="i-lugar" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.500a7 7 0 0 0-14 0C5 14.8 12 22 12 22zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
   <symbol id="i-ruta" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4.500M12 17v.5"/></symbol>
+  <symbol id="i-camara" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
 </svg>
 
 <a class="saltar" href="#contenido">Ir al contenido</a>
@@ -49,9 +51,11 @@
   <ul>
     <li id="menu-emergencia" hidden><a class="menu-emergencia" href="#emergencia">Emergencia</a></li>
     <li><a href="#mapa">Mapa</a></li>
+    <li><a href="#calles">Calles</a></li>
     <li><a href="#mar">Mar</a></li>
     <li><a href="#clima">Clima</a></li>
     <li><a href="#servicios">Servicios</a></li>
+    <li><a href="#directorio">Directorio</a></li>
     <li><a href="#turismo">Para visitar</a></li>
   </ul>
 </nav>
@@ -109,18 +113,93 @@
 
   <section class="seccion" id="mapa">
     <div class="ancho">
-      <h2>Mapa de ríos y calles</h2>
-      <div class="pastillas" role="group" aria-label="Qué ver en el mapa">
-        <button type="button" class="pastilla" data-capa="rios" aria-pressed="true">Ríos</button>
-        <button type="button" class="pastilla" data-capa="albergues" aria-pressed="true">Albergues</button>
+      <h2>Calles y ríos</h2>
+      <p class="aviso aviso-amarillo" id="aviso-demo" hidden></p>
+
+      <div class="calles">
+        <div class="calles-mapa">
+          <div class="pastillas" role="group" aria-label="Qué ver en el mapa">
+            <button type="button" class="pastilla" data-capa="rios" aria-pressed="true">Ríos</button>
+            <button type="button" class="pastilla" data-capa="reportes" aria-pressed="true">Reportes</button>
+            <button type="button" class="pastilla" data-capa="albergues" aria-pressed="true">Albergues</button>
+          </div>
+          <div class="mapa" id="lienzo"><p class="mapa-aviso">Cargando el mapa…</p></div>
+          <ul class="leyenda" aria-label="Qué significa cada color">
+            <li><span class="bola" data-gravedad="1"></span>Se pasa con cuidado</li>
+            <li><span class="bola" data-gravedad="2"></span>Con dificultad</li>
+            <li><span class="bola" data-gravedad="3"></span>No se puede pasar</li>
+            <li><span class="raya raya-rio"></span>Río o quebrada</li>
+            <li><span class="letra-a">A</span>Albergue</li>
+          </ul>
+          <p class="nota"><span id="nota-rios" role="status">Cargando los ríos…</span> ¿Falta una quebrada? Agrégala en <a href="https://www.openstreetmap.org/#map=13/-1.5597/-80.8114" target="_blank" rel="noopener">openstreetmap.org</a>.</p>
+        </div>
+
+        <form class="reportar" id="reportar" aria-labelledby="reportar-titulo" novalidate>
+          <h3 id="reportar-titulo" tabindex="-1">Reportar una calle</h3>
+          <ol class="pasos">
+            <li class="paso">
+              <p class="paso-titulo">¿Dónde es?</p>
+              <p id="lugar-texto" role="status">Toca el mapa para marcar el lugar.</p>
+              <button type="button" class="boton boton-claro" id="usar-ubicacion"><svg class="icono" aria-hidden="true"><use href="#i-lugar"></use></svg>Usar mi ubicación</button>
+              <p class="error" id="error-lugar" hidden></p>
+            </li>
+            <li class="paso">
+              <label class="paso-titulo" for="calle">Calle o referencia</label>
+              <input type="text" id="calle" name="calle" maxlength="120" autocomplete="off" placeholder="Ejemplo: esquina del mercado" aria-describedby="error-calle">
+              <p class="error" id="error-calle" hidden></p>
+            </li>
+            <li class="paso">
+              <fieldset>
+                <legend class="paso-titulo">¿Qué pasa?</legend>
+                <div class="opciones">
+                  <label class="opcion"><input type="radio" name="tipo" value="Inundada"><span>Inundada</span></label>
+                  <label class="opcion"><input type="radio" name="tipo" value="Desborde"><span>Desborde</span></label>
+                  <label class="opcion"><input type="radio" name="tipo" value="Lodo"><span>Lodo</span></label>
+                  <label class="opcion"><input type="radio" name="tipo" value="Socavón"><span>Socavón</span></label>
+                  <label class="opcion"><input type="radio" name="tipo" value="Poste o árbol caído"><span>Poste o árbol caído</span></label>
+                  <label class="opcion"><input type="radio" name="tipo" value="Alcantarilla"><span>Alcantarilla</span></label>
+                  <label class="opcion"><input type="radio" name="tipo" value="Otro"><span>Otro</span></label>
+                </div>
+                <p class="error" id="error-tipo" hidden></p>
+              </fieldset>
+            </li>
+            <li class="paso">
+              <fieldset>
+                <legend class="paso-titulo">¿Se puede pasar?</legend>
+                <div class="gravedades">
+                  <label class="gravedad" data-gravedad="1"><input type="radio" name="gravedad" value="1"><span>Sí, con cuidado</span></label>
+                  <label class="gravedad" data-gravedad="2"><input type="radio" name="gravedad" value="2"><span>Con dificultad</span></label>
+                  <label class="gravedad" data-gravedad="3"><input type="radio" name="gravedad" value="3"><span>No se puede</span></label>
+                </div>
+                <p class="error" id="error-gravedad" hidden></p>
+              </fieldset>
+            </li>
+            <li class="paso">
+              <p class="paso-titulo">Foto (opcional)</p>
+              <label class="boton boton-claro boton-foto" id="boton-foto"><input type="file" id="foto" accept="image/*" capture="environment"><svg class="icono" aria-hidden="true"><use href="#i-camara"></use></svg><span>Tomar foto</span></label>
+              <div class="vista-previa" id="vista-previa" hidden>
+                <img id="foto-imagen" alt="La foto que vas a enviar">
+                <button type="button" class="boton boton-claro" id="quitar-foto">Quitar foto</button>
+              </div>
+              <p class="error" id="error-foto" hidden></p>
+            </li>
+          </ol>
+          <label class="campo-titulo" for="detalle">¿Algo más? (opcional)</label>
+          <textarea id="detalle" name="detalle" rows="3" maxlength="300"></textarea>
+          <p class="nota">No escribas nombres ni teléfonos de personas.</p>
+          <!-- Campo trampa: las personas no lo ven; los programas que llenan formularios sí -->
+          <div class="trampa" aria-hidden="true"><label for="sitio-web">No llenes este campo</label><input type="text" id="sitio-web" name="sitio" tabindex="-1" autocomplete="off"></div>
+          <button type="submit" class="boton boton-coral boton-ancho" id="enviar-reporte">Enviar reporte</button>
+          <p class="mensaje" id="mensaje-reporte" role="status"></p>
+        </form>
+
+        <div class="recientes" id="calles">
+          <h3>Reportes recientes</h3>
+          <p class="aviso aviso-gris" id="reportes-aviso" hidden></p>
+          <ul class="reportes" id="reportes-lista"></ul>
+          <button type="button" class="boton boton-claro boton-ancho" id="reportes-mas" hidden></button>
+        </div>
       </div>
-      <div class="mapa" id="lienzo"><p class="mapa-aviso">Cargando el mapa…</p></div>
-      <ul class="leyenda" aria-label="Qué significa cada color">
-        <li><span class="raya raya-rio"></span>Río o quebrada</li>
-        <li><span class="letra-a">A</span>Albergue</li>
-      </ul>
-      <p class="nota" id="nota-rios" role="status">Cargando los ríos…</p>
-      <p class="nota">¿Falta una quebrada? Agrégala en <a href="https://www.openstreetmap.org/#map=13/-1.5597/-80.8114" target="_blank" rel="noopener">openstreetmap.org</a>.</p>
     </div>
   </section>
 
@@ -161,7 +240,37 @@
     </div>
   </section>
 
-  <section class="seccion" id="turismo">
+  <section class="seccion" id="directorio">
+    <div class="ancho">
+      <h2>Directorio</h2>
+      <div id="directorio-filtros">
+        <label class="campo-titulo" for="buscar-negocio">Buscar un negocio</label>
+        <input type="search" id="buscar-negocio" placeholder="Ejemplo: mototaxi" autocomplete="off">
+        <div class="pastillas" id="categorias" role="group" aria-label="Categorías"></div>
+      </div>
+      <p class="nota" id="directorio-nota" role="status"></p>
+      <ul class="negocios" id="negocios-lista"></ul>
+      <details class="desplegable inscribir" id="inscribir">
+        <summary>Inscribe tu negocio gratis</summary>
+        <form class="tarjeta-formulario" id="form-negocio" novalidate>
+          <label class="campo-titulo" for="negocio-nombre">Nombre del negocio</label>
+          <input type="text" id="negocio-nombre" name="nombre" maxlength="80" autocomplete="organization">
+          <label class="campo-titulo" for="negocio-categoria">Categoría</label>
+          <select id="negocio-categoria" name="categoria"></select>
+          <label class="campo-titulo" for="negocio-telefono">Teléfono o WhatsApp del negocio</label>
+          <input type="tel" id="negocio-telefono" name="telefono" maxlength="20" autocomplete="tel" placeholder="Ejemplo: 09 y ocho números más">
+          <label class="campo-titulo" for="negocio-detalle">¿Qué ofrece? (opcional)</label>
+          <textarea id="negocio-detalle" name="detalle" rows="2" maxlength="200"></textarea>
+          <div class="trampa" aria-hidden="true"><label for="negocio-sitio">No llenes este campo</label><input type="text" id="negocio-sitio" name="sitio" tabindex="-1" autocomplete="off"></div>
+          <p class="nota">Un moderador lo revisa antes de publicarlo. El teléfono será visible para todos.</p>
+          <button type="submit" class="boton boton-ancho">Inscribir negocio</button>
+          <p class="mensaje" id="mensaje-negocio" role="status"></p>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <section class="seccion seccion-arena" id="turismo">
     <div class="ancho">
       <h2>Para visitar</h2>
       <div class="turismo" id="turismo-lista"></div>
@@ -169,6 +278,9 @@
   </section>
 
 </main>
+
+<!-- Se esconde cuando el formulario ya está a la vista -->
+<a class="flotante" id="flotante" href="#reportar">Reportar calle</a>
 
 <footer class="pie">
   <div class="ancho">

@@ -4,6 +4,7 @@ import { test as base, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { crearSupabase, conectar, URL_FALSA, CLAVE_PUBLICA } from "./supabase-falso.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 export const RAIZ = path.resolve(AQUI, "..");
@@ -27,9 +28,11 @@ export const responder = (ruta, datos, codigo = 200) => ruta.fulfill({
     fallas   lista de servicios caídos: "clima", "mar", "marExtra", "rios", "leaflet" (se puede cambiar durante la prueba)
     manual   objeto que reemplaza a datos.json
     config   valores que se cambian en js/config.js
+    supabase el Supabase de mentira (fixture "supabase"); sin él, la página queda en modo de demostración
     hora     otra hora para el reloj
 */
 export async function simular(destino, pagina, opciones = {}) {
+  if (opciones.supabase) opciones = { ...opciones, config: { SUPABASE_URL: URL_FALSA, SUPABASE_CLAVE: CLAVE_PUBLICA, ...opciones.config } };
   const s = { fallas: new Set(opciones.fallas || []), errores: [], desconocidas: [], pedidos: [], permitirErrores: [], ...opciones, manual: opciones.manual || leerJSON("manual.json") };
   s.fallas = new Set(opciones.fallas || []);
 
@@ -64,6 +67,11 @@ export async function simular(destino, pagina, opciones = {}) {
     }));
   }
 
+  if (opciones.supabase) {
+    opciones.supabase.desfase = new Date(opciones.hora || AHORA).getTime() - Date.now();
+    await conectar(destino, opciones.supabase);
+  }
+
   vigilar(pagina, s);
   await pagina.clock.setFixedTime(new Date(opciones.hora || AHORA));
   return s;
@@ -84,6 +92,10 @@ export function revisarConsola(s) {
 }
 
 export const test = base.extend({
+  // Un Supabase de mentira por cada proceso de pruebas; se vacía antes de cada prueba
+  baseDeDatos: [async ({}, usar) => { const s = await crearSupabase(); await usar(s); await s.bd.close(); }, { scope: "worker" }],
+  supabase: async ({ baseDeDatos }, usar) => { await baseDeDatos.limpiar(); await usar(baseDeDatos); },
+
   // Uso: const s = await abrir({ fallas: ["clima"] });
   abrir: async ({ page }, usar) => {
     let s = null;
@@ -129,7 +141,7 @@ export function textosConPocoContraste(page, zona = "body") {
 // Botones y enlaces importantes de menos de 44 px, y campos con letra menor a 16 px
 export function controlesChicos(page) {
   return page.evaluate(() => {
-    const visibles = (sel) => [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden"; });
+    const visibles = (sel) => [...document.querySelectorAll(sel)].filter((e) => !e.closest("[aria-hidden=true]")).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden"; });
     const nombre = (e) => (e.textContent.trim() || e.getAttribute("aria-label") || e.id || e.className).slice(0, 40);
     const chicos = visibles("button, .boton, .pastilla, .opcion, .menu a, .indicador, summary, select, input:not([type=radio]):not([type=file]), textarea, .leaflet-bar a")
       .filter((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 43.5; })

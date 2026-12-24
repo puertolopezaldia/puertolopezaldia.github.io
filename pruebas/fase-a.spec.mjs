@@ -297,8 +297,12 @@ test("el pie dice que no reemplaza los avisos oficiales", async ({ page, abrir }
 });
 
 test("la carga inicial pesa menos de 250 KB comprimida", async ({}, info) => {
-  const archivos = ["index.html", "css/estilos.css", "js/config.js", "js/niveles.js", "js/app.js", "datos.json", "manifest.webmanifest", "icon.svg", "icono-192.png", "fuentes/figtree.woff2",
-    "pruebas/node_modules/leaflet/dist/leaflet.js", "pruebas/node_modules/leaflet/dist/leaflet.css"];
+  // Lo que index.html pide de verdad, más lo que piden los programas y los estilos
+  const pagina = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
+  const pedidos = [...pagina.matchAll(/<(?:link|script)[^>]+(?:href|src)="((?!https?:)[^"#]+)"/g)].map((m) => m[1]);
+  expect(pedidos).toEqual(expect.arrayContaining(["css/estilos.css", "js/config.js", "js/niveles.js", "js/ayudas.js", "js/app.js"]));
+  const archivos = [...new Set(["index.html", ...pedidos, "datos.json", "fuentes/figtree.woff2",
+    "pruebas/node_modules/leaflet/dist/leaflet.js", "pruebas/node_modules/leaflet/dist/leaflet.css"])];
   const pesos = archivos.map((a) => [a.split("/").pop(), /\.(png|woff2)$/.test(a) ? fs.statSync(path.join(RAIZ, a)).size : zlib.gzipSync(fs.readFileSync(path.join(RAIZ, a))).length]);
   const total = pesos.reduce((s, [, p]) => s + p, 0);
   if (info.project.name === "celular") console.log("Peso inicial: " + (total / 1024).toFixed(0) + " KB → " + pesos.map(([n, p]) => n + " " + (p / 1024).toFixed(1)).join(", "));

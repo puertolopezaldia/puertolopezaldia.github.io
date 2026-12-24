@@ -2,22 +2,27 @@
   PÁGINA PÚBLICA DE "PUERTO LÓPEZ AL DÍA"
 
   Índice:
-   1. Ayudas: crear elementos, guardar y pedir datos
-   2. Fechas y números (siempre con la hora de Ecuador)
-   3. Datos manuales (datos.json)
-   4. Cabecera: niveles y hora de actualización
-   5. Gráfico de 72 horas
-   6. El mar
-   7. El clima
-   8. Mapa y ríos
-   9. Emergencia
-  10. Servicios y turismo
-  11. Compartir por WhatsApp
-  12. Arranque
+   1. Datos manuales (datos.json)
+   2. Cabecera: niveles y hora de actualización
+   3. Gráfico de 72 horas
+   4. El mar
+   5. El clima
+   6. Mapa y ríos
+   7. Dónde se guardan los reportes (Supabase o este celular)
+   8. Reportes: lista, mapa y votos
+   9. Formulario para reportar
+  10. Fotos
+  11. Emergencia
+  12. Servicios y turismo
+  13. Directorio
+  14. Compartir por WhatsApp
+  15. Arranque
+
+  Las funciones cortas que se repiten (crear, pedir, fechas...) están en js/ayudas.js
+  y la regla de niveles en js/niveles.js.
 
   REGLA DE SEGURIDAD: todo texto que venga de vecinos, de datos.json o de una
-  API se pone con crear() o con textContent. Nunca uses innerHTML con esos
-  datos: alguien podría escribir código en el nombre de una calle.
+  API se pone con crear() o con textContent. Nunca uses innerHTML con esos datos.
 */
 (function () {
   "use strict";
@@ -31,93 +36,27 @@
     clima: null,         // { datos, momento, viejo }
     mar: null,
     marExtra: null,      // temperatura y marea: opcional
-    emergencia: null,
-    reportes: []
+    emergencia: null,    // fila de Supabase; si no hay, manda datos.json
+    reportes: [],
+    hayReportes: null,   // true: se cargaron; false: no se pudo; null: todavía no se sabe
+    negocios: [],
+    faltanNegocios: ""   // qué decir si no se pudieron cargar los de Supabase
   };
 
-  /* ========== 1. AYUDAS ========== */
+  // Funciones pequeñas que se comparten con el panel: están en js/ayudas.js
+  const {
+    $, crear, icono, enlaceSeguro, soloNumeros, esNumero, caja, pedir, traer, idNuevo,
+    MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
+    sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto, numero, metros, milimetros, grados,
+    conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
+  } = window.Ayudas;
 
-  const $ = (id) => document.getElementById(id);
+  const tresDias = () => [0, 1, 2].map((n) => sumarDias(hoy(), n));
 
-  // crear("p", { class: "nota" }, "texto", otroElemento)
-  // Los textos entran como texto, nunca como código: por eso es seguro.
-  function crear(etiqueta, atributos, ...hijos) {
-    const el = document.createElement(etiqueta);
-    for (const [nombre, valor] of Object.entries(atributos || {})) {
-      if (valor === null || valor === undefined || valor === false) continue;
-      if (nombre.startsWith("on")) el.addEventListener(nombre.slice(2), valor);
-      else el.setAttribute(nombre, valor === true ? "" : valor);
-    }
-    el.append(...hijos.flat().filter((h) => h !== null && h !== undefined && h !== false));
-    return el;
-  }
-
-  function icono(nombre) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "icono");
-    svg.setAttribute("aria-hidden", "true");
-    const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
-    uso.setAttribute("href", "#i-" + nombre);
-    svg.append(uso);
-    return svg;
-  }
-
-  // Guarda y lee en el celular. Si el navegador no lo permite, no pasa nada.
-  const caja = {
-    leer(clave) {
-      try { return JSON.parse(localStorage.getItem("plad_" + clave)); } catch { return null; }
-    },
-    guardar(clave, valor) {
-      try { localStorage.setItem("plad_" + clave, JSON.stringify(valor)); return true; } catch { return false; }
-    }
-  };
-
-  // Pide datos por internet con un tiempo máximo de espera.
-  // Si falla, el error dice si fue por falta de red (sinRed) o qué respondió (estado).
-  async function pedir(url, opciones, espera) {
-    const control = new AbortController();
-    const reloj = setTimeout(() => control.abort(), espera || 15000);
-    let respuesta, texto;
-    try {
-      respuesta = await fetch(url, { ...opciones, signal: control.signal });
-      texto = await respuesta.text();
-    } catch {
-      throw Object.assign(new Error("Sin conexión"), { sinRed: true });
-    } finally {
-      clearTimeout(reloj);
-    }
-    let datos = null;
-    try { datos = texto ? JSON.parse(texto) : null; } catch {
-      if (respuesta.ok) throw Object.assign(new Error("Respuesta que no se entiende"), { malEscrito: true });
-    }
-    if (!respuesta.ok) throw Object.assign(new Error("Error " + respuesta.status), { estado: respuesta.status, datos });
-    return datos;
-  }
-
-  // Pide datos nuevos y los guarda. Si no se puede, devuelve los últimos guardados.
-  async function traer(clave, url, opciones) {
-    try {
-      const datos = await pedir(url, opciones);
-      const nuevo = { datos, momento: Date.now() };
-      caja.guardar(clave, nuevo);
-      return { ...nuevo, viejo: false };
-    } catch (error) {
-      const guardado = caja.leer(clave);
-      const falla = { viejo: true, sinRed: !!error.sinRed, malEscrito: !!error.malEscrito };
-      if (guardado && guardado.datos) return { ...guardado, ...falla };
-      return { datos: null, momento: null, ...falla };
-    }
-  }
-
-  // Solo se aceptan enlaces que empiecen con http
-  const enlaceSeguro = (url) => (/^https?:\/\//i.test(url || "") ? url : null);
-  // "(05) 230-0000" → "052300000"
-  const soloNumeros = (telefono) => String(telefono || "").replace(/[^\d+]/g, "");
-
-  function botonLlamar(numero, clase, texto) {
-    const limpio = soloNumeros(numero);
+  function botonLlamar(telefono, clase, texto) {
+    const limpio = soloNumeros(telefono);
     if (!limpio) return null;
-    return crear("a", { class: "boton " + (clase || ""), href: "tel:" + limpio }, icono("telefono"), texto || "Llamar al " + numero);
+    return crear("a", { class: "boton " + (clase || ""), href: "tel:" + limpio }, icono("telefono"), texto || "Llamar al " + telefono);
   }
 
   function textoNivel(nivel) {
@@ -125,66 +64,10 @@
       crear("span", { class: "punto" }), N.NOMBRE[nivel] || "Sin datos");
   }
 
-  /* ========== 2. FECHAS Y NÚMEROS ========== */
-
-  const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-
-  const dos = (n) => String(n).padStart(2, "0");
-  const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-
-  // Fecha con la hora de Ecuador, aunque el celular esté puesto en otro país.
-  // Ecuador está siempre 300 minutos detrás de la hora universal.
-  function enEcuador(ms) {
-    const d = new Date(ms);
-    return new Date(d.getTime() + (d.getTimezoneOffset() - 300) * 60000);
-  }
-  const ahora = () => enEcuador(Date.now());
-
-  // Se arman a mano. Nunca con toISOString(): de noche daría la fecha de mañana.
-  const textoFecha = (d) => d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
-  const textoHora = (d) => dos(d.getHours()) + ":" + dos(d.getMinutes());
-  const textoFechaHora = (d) => textoFecha(d) + "T" + textoHora(d);
-  const hoy = () => textoFecha(ahora());
-
-  // "2026-12-24" se parte a mano: new Date("2026-12-24") la leería en otra zona horaria
-  function partirFecha(texto) {
-    const [a, m, d] = String(texto).split("-").map(Number);
-    return new Date(a, m - 1, d);
-  }
-  function sumarDias(fecha, n) {
-    const d = partirFecha(fecha);
-    d.setDate(d.getDate() + n);
-    return textoFecha(d);
-  }
-  function nombreDia(fecha) {
-    if (fecha === hoy()) return "Hoy";
-    if (fecha === sumarDias(hoy(), 1)) return "Mañana";
-    if (fecha === sumarDias(hoy(), -1)) return "Ayer";
-    return mayuscula(DIAS[partirFecha(fecha).getDay()]);
-  }
-  function fechaLarga(d) {
-    return mayuscula(DIAS[d.getDay()]) + " " + d.getDate() + " de " + MESES[d.getMonth()] + " de " + d.getFullYear();
-  }
-  const fechaCorta = (fecha) => partirFecha(fecha).getDate() + " de " + MESES[partirFecha(fecha).getMonth()];
-
-  // Los tres días que se muestran: hoy, mañana y pasado
-  const tresDias = () => [0, 1, 2].map((n) => sumarDias(hoy(), n));
-
-  // 2.3 → "2,3"
-  function numero(valor, decimales) {
-    return valor.toLocaleString("es-EC", { minimumFractionDigits: decimales || 0, maximumFractionDigits: decimales || 0 });
-  }
-  // \u00a0 es un espacio que no deja separar el número de su unidad en dos renglones
-  const metros = (v) => numero(v, 1) + "\u00a0m";
-  const milimetros = (v) => v.toLocaleString("es-EC", { maximumFractionDigits: v < 10 ? 1 : 0 }) + "\u00a0mm";
-  const grados = (v, dec) => numero(v, dec || 0) + "\u00a0°C";
-  const esNumero = (v) => typeof v === "number" && Number.isFinite(v);
-
-  /* ========== 3. DATOS MANUALES (datos.json) ========== */
+  /* ========== 1. DATOS MANUALES (datos.json) ========== */
 
   async function cargarManual() {
-    const r = await traer("manual", "datos.json", { cache: "no-cache" });
+    const r = await traer("manual", () => pedir("datos.json", { cache: "no-cache" }));
     estado.manual = r;
     const aviso = $("manual-aviso");
     aviso.hidden = !(r.malEscrito || !r.datos);
@@ -197,7 +80,7 @@
   const listaManual = (nombre) => (Array.isArray(manual()[nombre]) ? manual()[nombre] : []);
   const umbrales = () => N.completar(manual().umbrales);
 
-  /* ========== 4. CABECERA ========== */
+  /* ========== 2. CABECERA ========== */
 
   const URL_MAR_EXTRA = "https://marine-api.open-meteo.com/v1/marine" +
     "?latitude=" + C.PUNTO_MAR.lat + "&longitude=" + C.PUNTO_MAR.lon +
@@ -211,10 +94,10 @@
     }
     pintarTiempo();
     await Promise.all([
-      traer("clima", N.urlClima(C.CENTRO)).then((r) => { estado.clima = r; pintarTiempo(); }),
-      traer("mar", N.urlMar(C.PUNTO_MAR)).then((r) => { estado.mar = r; pintarTiempo(); }),
+      traer("clima", () => pedir(N.urlClima(C.CENTRO))).then((r) => { estado.clima = r; pintarTiempo(); }),
+      traer("mar", () => pedir(N.urlMar(C.PUNTO_MAR))).then((r) => { estado.mar = r; pintarTiempo(); }),
       // Esta es opcional: si falla, la página sigue igual, sin esas dos fichas
-      traer("marExtra", URL_MAR_EXTRA).then((r) => { estado.marExtra = r; pintarTiempo(); })
+      traer("marExtra", () => pedir(URL_MAR_EXTRA)).then((r) => { estado.marExtra = r; pintarTiempo(); })
     ]);
   }
 
@@ -237,6 +120,13 @@
     el.querySelector(".indicador-dato").textContent = dato;
   }
 
+  // "de las 07:10", "de ayer a las 07:10" o "del 20 de diciembre a las 07:10"
+  function cuandoFue(ms) {
+    const dia = textoFecha(enEcuador(ms)), hora = textoHora(enEcuador(ms));
+    if (dia === hoy()) return "de las " + hora;
+    return (dia === sumarDias(hoy(), -1) ? "de ayer" : "del " + fechaCorta(dia)) + " a las " + hora;
+  }
+
   function pintarCabecera() {
     $("fecha-hoy").textContent = fechaLarga(ahora());
     const partes = [estado.clima, estado.mar];
@@ -257,11 +147,8 @@
     if (cargando && !conDatos.length) { texto.textContent = "Buscando los datos de hoy…"; return; }
     if (!conDatos.length) { texto.textContent = "No pudimos cargar el mar ni el clima. Revisa tu señal."; return; }
 
-    const momento = enEcuador(Math.min(...conDatos.map((p) => p.momento)));
-    const dia = textoFecha(momento), hora = textoHora(momento);
-    const cuando = dia === hoy() ? "de las " + hora
-      : dia === sumarDias(hoy(), -1) ? "de ayer a las " + hora
-      : "del " + fechaCorta(dia) + " a las " + hora;
+    const momento = Math.min(...conDatos.map((p) => p.momento));
+    const hora = textoHora(enEcuador(momento)), cuando = cuandoFue(momento);
     if (conDatos.some((p) => p.buscando)) texto.textContent = "buscando datos nuevos. Por ahora, datos " + cuando;
     else if (conDatos.some((p) => p.viejo && p.sinRed)) texto.textContent = "sin conexión, datos " + cuando;
     else if (conDatos.some((p) => p.viejo)) texto.textContent = "no se pudo actualizar, datos " + cuando;
@@ -269,7 +156,7 @@
     else texto.textContent = "Actualizado hoy a las " + hora;
   }
 
-  /* ========== 5. GRÁFICO DE 72 HORAS ========== */
+  /* ========== 3. GRÁFICO DE 72 HORAS ========== */
 
   // Las 72 horas de los tres días: "2026-12-24T00:00", "2026-12-24T01:00"...
   function horasDelGrafico() {
@@ -367,7 +254,7 @@
       (detalles || []).filter(Boolean).map((d) => (typeof d === "string" ? crear("p", { class: "ficha-detalle" }, d) : d)));
   }
 
-  /* ========== 6. EL MAR ========== */
+  /* ========== 4. EL MAR ========== */
 
   // Un consejo para cada nivel. Se muestran en las tarjetas de cada día.
   const CONSEJO_MAR = {
@@ -485,7 +372,7 @@
     }));
   }
 
-  /* ========== 7. EL CLIMA ========== */
+  /* ========== 5. EL CLIMA ========== */
 
   // Códigos de la Organización Meteorológica Mundial, en palabras de aquí
   const CIELO = {
@@ -572,7 +459,7 @@
     }));
   }
 
-  /* ========== 8. MAPA Y RÍOS ========== */
+  /* ========== 6. MAPA Y RÍOS ========== */
 
   const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist/";
   let mapa = null;
@@ -624,7 +511,11 @@
         if (ver) capa.addTo(mapa); else capa.remove();
       });
     }
+    mapa.on("click", (e) => ponerLugar(e.latlng.lat, e.latlng.lng));
+    mapa.on("popupopen popupclose", (e) => lienzo.classList.toggle("con-ventana", e.type === "popupopen"));
+    if (lugar) ponerLugar(lugar.lat, lugar.lon);
     pintarAlbergues();
+    pintarReportes();
     cargarRios();
   }
 
@@ -697,10 +588,457 @@
     }
   }
 
-  /* ========== 9. EMERGENCIA ========== */
+  const queHacer = (r) => (r.sinRed ? "Revisa tu señal." : "Intenta más tarde.");
+
+  /* ========== 7. DÓNDE SE GUARDAN LOS REPORTES ========== */
+  /*
+    Hay dos "almacenes" con las mismas funciones:
+      enSupabase   los reportes los ven todos
+      enElCelular  modo de demostración: se quedan en este celular
+    El resto de la página usa "almacen" sin saber cuál de los dos es.
+  */
+
+  // ¿El error dice que eso ya estaba guardado? Pasa cuando se corta la señal
+  // justo al final y el celular lo envía otra vez: no es un problema.
+  const yaExiste = (e) => !!e.datos && (e.datos.code === "23505" || e.datos.error === "Duplicate" || e.datos.statusCode === "409");
+
+  // El celular tiene un número al azar. Se envía su huella (SHA-256), que solo
+  // sirve para que no vote dos veces: no dice quién es nadie.
+  async function miHuella() {
+    let id = caja.leer("vecino");
+    if (!id) { id = idNuevo(); caja.guardar("vecino", id); }
+    const huella = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
+    return [...new Uint8Array(huella)].map((n) => n.toString(16).padStart(2, "0")).join("");
+  }
+
+  // La foto va dentro de un formulario, igual que en la librería oficial de Supabase
+  function subirFoto(nombre, foto) {
+    const cuerpo = new FormData();
+    cuerpo.append("cacheControl", "3600");
+    cuerpo.append("", foto);
+    return supabase("/storage/v1/object/fotos/" + nombre, { method: "POST", body: cuerpo }, null, 60000)
+      .catch((e) => { if (!yaExiste(e)) throw e; });
+  }
+
+  const enSupabase = {
+    reportes: () => supabase("/rest/v1/reportes_visibles?select=*&order=creado.desc&limit=300"),
+    negocios: () => supabase("/rest/v1/negocios?select=nombre,categoria,telefono,detalle&estado=eq.aprobado&order=nombre"),
+    emergencia: async () => (await supabase("/rest/v1/emergencia?select=activa,titulo,mensaje&id=eq.1"))[0],
+
+    // Primero sube la foto y después el reporte. Devuelve { sinFoto: true } si la foto no se pudo subir.
+    async enviar(reporte, foto) {
+      const envio = { ...reporte };
+      if (foto) {
+        envio.foto = reporte.id + ".jpg";
+        try {
+          await subirFoto(envio.foto, foto.grande);
+          // La miniatura es para la lista: pesa unas 50 veces menos y cuida los datos del celular
+          await subirFoto(nombreMini(envio.foto), foto.mini).catch((e) => { if (e.sinRed) throw e; });
+        } catch (e) {
+          if (e.sinRed) throw e;
+          envio.foto = null;          // el aviso importa más que la foto
+        }
+      }
+      await supabase("/rest/v1/reportes", conDatos("POST", envio), null, 30000).catch((e) => { if (!yaExiste(e)) throw e; });
+      return { sinFoto: !!foto && !envio.foto };
+    },
+    // Devuelve false si este celular ya había votado
+    async votar(id, tipo) {
+      try {
+        await supabase("/rest/v1/votos", conDatos("POST", { reporte_id: id, tipo, quien: await miHuella() }));
+        return true;
+      } catch (e) {
+        if (yaExiste(e)) return false;
+        throw e;
+      }
+    },
+    inscribir: (negocio) => supabase("/rest/v1/negocios", conDatos("POST", negocio))
+  };
+
+  // Convierte una foto en texto para guardarla en el celular
+  const fotoATexto = (foto) => new Promise((listo, fallo) => {
+    const lector = new FileReader();
+    lector.onload = () => listo(lector.result);
+    lector.onerror = () => fallo(new Error("Foto ilegible"));
+    lector.readAsDataURL(foto);
+  });
+
+  const enElCelular = {
+    todos: () => caja.leer("demo_reportes") || [],
+    reportes: async () => enElCelular.todos().filter((r) => r.ya_bien - r.sigue < 3),
+    negocios: async () => caja.leer("demo_negocios") || [],
+    emergencia: async () => null,
+    async enviar(reporte, foto) {
+      const nuevo = { ...reporte, creado: new Date().toISOString(), sigue: 0, ya_bien: 0 };
+      if (foto) { nuevo.fotoGrande = await fotoATexto(foto.grande); nuevo.fotoMini = await fotoATexto(foto.mini); }
+      const lista = [nuevo, ...enElCelular.todos()];
+      // El celular guarda poco. Si no cabe, se quitan las fotos más viejas.
+      while (!caja.guardar("demo_reportes", lista)) {
+        const conFoto = lista.filter((r) => r.fotoGrande).pop();
+        if (!conFoto) throw new Error("Sin espacio en el celular");
+        delete conFoto.fotoGrande;
+        delete conFoto.fotoMini;
+      }
+      return { sinFoto: !!foto && !nuevo.fotoGrande };
+    },
+    async votar(id, tipo) {
+      const lista = enElCelular.todos(), r = lista.find((x) => x.id === id);
+      if (r) { r[tipo]++; caja.guardar("demo_reportes", lista); }
+      return !!r;
+    },
+    async inscribir(negocio) {
+      caja.guardar("demo_negocios", [...(await enElCelular.negocios()), { ...negocio, soloAqui: true }]);
+    }
+  };
+
+  const almacen = conSupabase ? enSupabase : enElCelular;
+
+  // Trae "reportes", "negocios" o "emergencia". De Supabase se guarda una copia por
+  // si se va la señal; en demostración no hace falta, porque ya están en el celular.
+  const leerAlmacen = async (parte) => (conSupabase
+    ? traer(parte, almacen[parte])
+    : { datos: await almacen[parte](), momento: Date.now(), viejo: false });
+
+  function pintarAvisoDemo() {
+    const aviso = $("aviso-demo");
+    aviso.hidden = conSupabase;
+    aviso.className = "aviso " + (claveSecreta ? "aviso-rojo" : "aviso-amarillo");
+    aviso.textContent = claveSecreta
+      ? "Peligro: en js/config.js está la clave SECRETA de Supabase. Bórrala de ahí, elimínala en Supabase y pon la clave publishable."
+      : "Modo de demostración: lo que reportes se guarda solo en este celular. Nadie más lo verá. En una emergencia llama al 911.";
+  }
+
+  /* ========== 8. REPORTES: LISTA, MAPA Y VOTOS ========== */
+
+  const GRAVEDAD = {
+    1: { texto: "Se pasa con cuidado", color: "#2e9e5b" },
+    2: { texto: "Se pasa con dificultad", color: "#f2a516" },
+    3: { texto: "No se puede pasar", color: "#d7263d" }
+  };
+  const EN_LISTA = 8;                 // cuántos se ven antes de tocar "Ver los demás"
+  const marcas = new Map();           // id del reporte → su círculo en el mapa
+  const votados = caja.leer("votos") || {};   // id del reporte → qué votó este celular
+  let verTodos = false;
+
+  const fotoGrande = (r) => r.fotoGrande || urlFoto(r.foto);
+  const fotoMini = (r) => r.fotoMini || (r.foto && urlFoto(nombreMini(r.foto)));
+
+  async function cargarReportes() {
+    const r = await leerAlmacen("reportes");
+    estado.hayReportes = !!r.datos;
+    estado.reportes = (Array.isArray(r.datos) ? r.datos : []).filter((x) =>
+      x && GRAVEDAD[x.gravedad] && esNumero(x.lat) && esNumero(x.lon) && Date.now() - new Date(x.creado) < UNA_SEMANA);
+    const aviso = $("reportes-aviso");
+    aviso.hidden = !r.viejo;
+    aviso.textContent = r.datos
+      ? "No pudimos buscar reportes nuevos. Estos son " + cuandoFue(r.momento) + "."
+      : "No pudimos cargar los reportes. " + queHacer(r);
+    pintarReportes();
+    pintarEmergencia();
+    pintarCompartir();
+  }
+
+  function pintarReportes() {
+    const lista = estado.reportes;
+    const visibles = verTodos ? lista : lista.slice(0, EN_LISTA);
+    $("reportes-lista").replaceChildren(...(lista.length
+      ? visibles.map(filaReporte)
+      : [$("reportes-aviso").hidden && crear("li", { class: "vacio" }, "No hay calles reportadas en los últimos 7 días.")].filter(Boolean)));
+    $("reportes-mas").hidden = visibles.length === lista.length;
+    $("reportes-mas").textContent = "Ver los otros " + (lista.length - visibles.length);
+    pintarMarcas();
+  }
+
+  // "hace 2 h. Confirmado por 3 vecinos"
+  const cuandoYCuantos = (r) => haceCuanto(r.creado) +
+    (r.sigue ? ". Confirmado por " + r.sigue + (r.sigue === 1 ? " vecino" : " vecinos") : "");
+  const bola = (gravedad) => crear("span", { class: "bola", "data-gravedad": gravedad });
+
+  function filaReporte(r) {
+    const mini = fotoMini(r);
+    return crear("li", { class: "reporte" },
+      crear("button", { type: "button", class: "reporte-abrir", onclick: () => abrirReporte(r) },
+        bola(r.gravedad),
+        crear("span", { class: "reporte-texto" },
+          crear("strong", null, r.tipo + ": " + r.calle),
+          crear("span", { class: "reporte-gravedad" }, GRAVEDAD[r.gravedad].texto),
+          crear("span", { class: "reporte-cuando", "data-cuando": r.id }, mayuscula(cuandoYCuantos(r)))),
+        // Si la miniatura no existe, se quita y no queda un cuadro roto
+        mini && crear("img", { class: "reporte-mini", src: mini, alt: "", loading: "lazy", width: "72", height: "72", onerror: (e) => e.target.remove() })),
+      botonesVoto(r));
+  }
+
+  // Lo que se abre al tocar un círculo del mapa
+  function ventanaReporte(r) {
+    const foto = fotoGrande(r);
+    const imagen = foto && crear("img", { class: "ventana-foto", src: foto, alt: "Foto del reporte", onerror: (e) => e.target.remove() });
+    return crear("div", { class: "ventana" },
+      crear("p", { class: "ventana-titulo" }, r.calle),
+      crear("p", { class: "ventana-gravedad" }, bola(r.gravedad), r.tipo + ". " + GRAVEDAD[r.gravedad].texto),
+      r.detalle && crear("p", null, r.detalle),
+      crear("p", { class: "ventana-cuando", "data-cuando": r.id }, mayuscula(cuandoYCuantos(r))),
+      imagen && (r.fotoGrande ? imagen : crear("a", { href: foto, target: "_blank", rel: "noopener", "aria-label": "Ver la foto completa" }, imagen)),
+      botonesVoto(r));
+  }
+
+  function pintarMarcas() {
+    if (!mapa) return;
+    const abierto = [...marcas].find(([, m]) => m.isPopupOpen());
+    capas.reportes.clearLayers();
+    marcas.clear();
+    // De la más leve a la más grave, para que las rojas queden encima
+    for (const r of [...estado.reportes].sort((a, b) => a.gravedad - b.gravedad)) {
+      const marca = window.L.circleMarker([r.lat, r.lon], {
+        radius: 11, color: "#fff", weight: 3, fillColor: GRAVEDAD[r.gravedad].color, fillOpacity: 1,
+        bubblingMouseEvents: false, className: "marca-reporte"
+      }).bindPopup(() => ventanaReporte(r), { minWidth: 220, maxWidth: 280, autoPanPadding: [12, 12] });
+      marca.addTo(capas.reportes);
+      marcas.set(r.id, marca);
+    }
+    // Si alguien estaba leyendo un reporte, se le vuelve a abrir
+    if (abierto && marcas.has(abierto[0])) marcas.get(abierto[0]).openPopup();
+  }
+
+  function abrirReporte(r) {
+    const marca = marcas.get(r.id);
+    if (!marca) { $("lienzo").scrollIntoView({ block: "center" }); return; }   // ahí dice por qué no hay mapa
+    const pastilla = document.querySelector('[data-capa="reportes"]');
+    if (pastilla.getAttribute("aria-pressed") !== "true") pastilla.click();
+    $("lienzo").scrollIntoView({ block: "start" });
+    mapa.setView([r.lat, r.lon], Math.max(mapa.getZoom(), 16), { animate: false });
+    marca.openPopup();
+  }
+
+  function botonesVoto(r, mensaje) {
+    const voto = votados[r.id];
+    const boton = (tipo, texto) => crear("button", {
+      type: "button", class: "boton-voto", "aria-pressed": voto === tipo ? "true" : null, disabled: !!voto, onclick: () => votar(r, tipo)
+    }, texto);
+    return crear("div", { class: "votos", "data-votos": r.id },
+      boton("sigue", "Sigue así"), boton("ya_bien", "Ya está bien"),
+      crear("span", { class: "votos-mensaje", role: "status" }, mensaje || (voto ? "Gracias por avisar" : "")));
+  }
+
+  // Cambia los botones en la lista y en la ventana del mapa, sin redibujar todo
+  function refrescarVoto(r, mensaje) {
+    for (const el of document.querySelectorAll('[data-votos="' + CSS.escape(r.id) + '"]')) el.replaceWith(botonesVoto(r, mensaje));
+    for (const el of document.querySelectorAll('[data-cuando="' + CSS.escape(r.id) + '"]')) el.textContent = mayuscula(cuandoYCuantos(r));
+  }
+
+  async function votar(r, tipo) {
+    if (votados[r.id]) return;
+    votados[r.id] = tipo;             // se desactivan los dos botones de una vez
+    refrescarVoto(r);
+    try {
+      const esNuevo = await almacen.votar(r.id, tipo);
+      caja.guardar("votos", votados);
+      if (esNuevo) r[tipo]++;
+      refrescarVoto(r, esNuevo ? "Gracias por avisar" : "Ya habías votado");
+    } catch (e) {
+      delete votados[r.id];
+      refrescarVoto(r, e.sinRed ? "No hay señal. Intenta más tarde." : "No se pudo votar. Intenta más tarde.");
+    }
+  }
+
+  /* ========== 9. FORMULARIO PARA REPORTAR ========== */
+
+  const formulario = $("reportar");
+  const LUGAR_VACIO = "Toca el mapa para marcar el lugar.";
+  const ESPERA_ENTRE_ENVIOS = 60;     // segundos
+  let lugar = null, pin = null, fotoLista = null;
+
+  const enLaZona = (lat, lon) => lat >= C.ZONA.sur && lat <= C.ZONA.norte && lon >= C.ZONA.oeste && lon <= C.ZONA.este;
+
+  function mostrarError(campo, texto) {
+    const el = $("error-" + campo);
+    el.textContent = texto || "";
+    el.hidden = !texto;
+  }
+
+  // Muestra un mensaje debajo de un formulario. tipo: "bien", "mal" o "espera"
+  function decir(id, tipo, texto) {
+    const el = $(id);
+    el.dataset.tipo = tipo || "";
+    el.textContent = texto || "";
+  }
+
+  // Apenas se corrige un dato, se borra su mensaje en rojo
+  function corregir({ target: campo }) {
+    if (campo.name === "tipo" || campo.name === "gravedad" || (campo.name === "calle" && campo.value.trim().length >= 3)) mostrarError(campo.name);
+    if ($("mensaje-reporte").dataset.tipo === "mal" && !formulario.querySelector(".error:not([hidden])")) decir("mensaje-reporte");
+  }
+
+  // Segundos que faltan para poder enviar otra vez desde este celular
+  function faltanSegundos(clave) {
+    const pasaron = (Date.now() - (caja.leer(clave) || 0)) / 1000;
+    return pasaron >= 0 && pasaron < ESPERA_ENTRE_ENVIOS ? Math.ceil(ESPERA_ENTRE_ENVIOS - pasaron) : 0;
+  }
+
+  function ponerLugar(lat, lon, centrar) {
+    if (!enLaZona(lat, lon)) {
+      mostrarError("lugar", "Ese punto está fuera de la zona de Puerto López. Toca otro lugar del mapa.");
+      return;
+    }
+    mostrarError("lugar");
+    lugar = { lat: +lat.toFixed(5), lon: +lon.toFixed(5) };
+    $("lugar-texto").textContent = "Lugar marcado. Si te equivocaste, toca otra vez el mapa.";
+    if (!mapa) return;
+    if (pin) pin.remove();
+    const gota = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    gota.setAttribute("viewBox", "0 0 34 46");
+    const forma = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    forma.setAttribute("d", "M17 45S33 28 33 17A16 16 0 0 0 1 17c0 11 16 28 16 28z");
+    gota.append(forma);
+    pin = window.L.marker([lat, lon], {
+      icon: window.L.divIcon({ className: "pin", html: gota, iconSize: [34, 46], iconAnchor: [17, 45] }),
+      interactive: false, keyboard: false, zIndexOffset: 1000
+    }).addTo(mapa);
+    if (centrar) mapa.setView([lat, lon], Math.max(mapa.getZoom(), 16));
+  }
+
+  function usarMiUbicacion() {
+    const boton = $("usar-ubicacion");
+    const noSePudo = (texto) => {
+      boton.disabled = false;
+      if (!lugar) $("lugar-texto").textContent = LUGAR_VACIO;
+      mostrarError("lugar", texto + " Toca el mapa para marcar el lugar.");
+    };
+    if (!navigator.geolocation) return noSePudo("Tu celular no puede dar la ubicación.");
+    boton.disabled = true;
+    mostrarError("lugar");
+    $("lugar-texto").textContent = "Buscando tu ubicación…";
+    navigator.geolocation.getCurrentPosition(
+      (p) => { boton.disabled = false; $("lugar-texto").textContent = LUGAR_VACIO; ponerLugar(p.coords.latitude, p.coords.longitude, true); },
+      (e) => noSePudo(e.code === 1 ? "No diste permiso para usar tu ubicación." : "No pudimos encontrar tu ubicación."),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+  }
+
+  function vaciarFormulario() {
+    formulario.reset();
+    quitarFoto();
+    lugar = null;
+    if (pin) { pin.remove(); pin = null; }
+    $("lugar-texto").textContent = LUGAR_VACIO;
+  }
+
+  async function enviarReporte(evento) {
+    evento.preventDefault();
+    const campos = formulario.elements;
+    const calle = campos.calle.value.trim().replace(/\s+/g, " ");
+    const tipo = campos.tipo.value, gravedad = Number(campos.gravedad.value);
+
+    const errores = [
+      ["lugar", !lugar && "Falta marcar el lugar en el mapa.", $("usar-ubicacion")],
+      ["calle", calle.length < 3 && "Escribe la calle o una referencia.", campos.calle],
+      ["tipo", !tipo && "Elige qué pasa.", campos.tipo[0]],
+      ["gravedad", !gravedad && "Elige si se puede pasar.", campos.gravedad[0]]
+    ];
+    errores.forEach(([campo, texto]) => mostrarError(campo, texto));
+    const primero = errores.find(([, texto]) => texto);
+    if (primero) {
+      decir("mensaje-reporte", "mal", "Falta un dato: revisa lo que está en rojo.");
+      primero[2].focus();
+      return;
+    }
+    const gracias = "Gracias. Tu reporte ya está en el mapa.";
+    // Si el campo trampa tiene algo, lo llenó un programa: se finge que se envió
+    if (campos.sitio.value) { vaciarFormulario(); decir("mensaje-reporte", "bien", gracias); return; }
+    const faltan = faltanSegundos("ultimo_reporte");
+    if (faltan) { decir("mensaje-reporte", "mal", "Espera " + faltan + " segundos para enviar otro reporte."); return; }
+
+    const reporte = { id: idNuevo(), ...lugar, calle, tipo, gravedad, detalle: campos.detalle.value.trim() || null };
+    const boton = $("enviar-reporte");
+    boton.disabled = true;
+    decir("mensaje-reporte", "espera", "Enviando…");
+    try {
+      const r = await almacen.enviar(reporte, fotoLista);
+      caja.guardar("ultimo_reporte", Date.now());
+      vaciarFormulario();
+      decir("mensaje-reporte", "bien", gracias + (r.sinFoto ? " La foto no se pudo subir." : ""));
+      await cargarReportes();
+    } catch (e) {
+      decir("mensaje-reporte", "mal", porQueFallo(e));
+    } finally {
+      boton.disabled = false;
+    }
+  }
+
+  // Explica en palabras simples por qué no se pudo enviar algo
+  function porQueFallo(e) {
+    if (e.sinRed) return "No hay señal. Intenta otra vez en unos minutos.";
+    if (e.estado === 429) return "Hay demasiados envíos en este momento. Intenta en un minuto.";
+    if (e.estado >= 500) return "El servicio no responde. Intenta en unos minutos.";
+    return "No se pudo enviar. Revisa los datos e intenta otra vez.";
+  }
+
+  /* ========== 10. FOTOS ========== */
+
+  const PESO_MAXIMO = 480000;         // la base de datos acepta hasta 512000
+
+  // Dibuja la foto más chica en un lienzo y la guarda como JPEG.
+  // Al redibujarla se borran los datos ocultos, como el lugar donde se tomó (EXIF).
+  function achicar(imagen, lado, calidad) {
+    const escala = Math.min(1, lado / Math.max(imagen.naturalWidth, imagen.naturalHeight));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(imagen.naturalWidth * escala));
+    lienzo.height = Math.max(1, Math.round(imagen.naturalHeight * escala));
+    const dibujo = lienzo.getContext("2d");
+    dibujo.fillStyle = "#fff";
+    dibujo.fillRect(0, 0, lienzo.width, lienzo.height);
+    dibujo.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+    return new Promise((listo, fallo) => lienzo.toBlob((b) => (b ? listo(b) : fallo(new Error("Foto ilegible"))), "image/jpeg", calidad));
+  }
+
+  // Devuelve la foto grande (hasta 1280 px) y la miniatura para la lista
+  async function comprimirFoto(archivo) {
+    const direccionTemporal = URL.createObjectURL(archivo);
+    try {
+      const imagen = new Image();
+      await new Promise((listo, fallo) => { imagen.onload = listo; imagen.onerror = fallo; imagen.src = direccionTemporal; });
+      let grande;
+      // Se baja la calidad hasta que pese poco. Los dos últimos pasos casi nunca hacen falta.
+      for (const [lado, calidad] of [[1280, 0.7], [1280, 0.55], [1280, 0.4], [960, 0.4], [640, 0.4]]) {
+        grande = await achicar(imagen, lado, calidad);
+        if (grande.size <= PESO_MAXIMO) break;
+      }
+      return { grande, mini: await achicar(imagen, 160, 0.6) };
+    } finally {
+      URL.revokeObjectURL(direccionTemporal);
+    }
+  }
+
+  async function elegirFoto() {
+    const archivo = $("foto").files[0];
+    if (!archivo) return;
+    mostrarError("foto");
+    $("enviar-reporte").disabled = true;      // que no se envíe antes de estar lista
+    try {
+      fotoLista = await comprimirFoto(archivo);
+      URL.revokeObjectURL($("foto-imagen").src);
+      $("foto-imagen").src = URL.createObjectURL(fotoLista.grande);
+      $("vista-previa").hidden = false;
+      $("boton-foto").hidden = true;
+    } catch {
+      quitarFoto();
+      mostrarError("foto", "No pudimos leer esa foto. Prueba con otra.");
+    } finally {
+      $("enviar-reporte").disabled = false;
+    }
+  }
+
+  function quitarFoto() {
+    fotoLista = null;
+    $("foto").value = "";
+    $("vista-previa").hidden = true;
+    $("boton-foto").hidden = false;
+    mostrarError("foto");
+  }
+
+  /* ========== 11. EMERGENCIA ========== */
 
   // Los albergues salen siempre de datos.json, porque son datos verificados
   const albergues = () => ((manual().emergencia || {}).albergues || []).filter((a) => a && a.nombre);
+  // Con Supabase manda la tabla "emergencia"; sin Supabase, datos.json
   const emergencia = () => estado.emergencia || manual().emergencia || {};
 
   function detalleAlbergue(a, claseBoton) {
@@ -711,6 +1049,13 @@
       esNumero(a.lat) && esNumero(a.lon) &&
         crear("a", { class: claseBoton || "", href: comoLlegar(a), target: "_blank", rel: "noopener" }, claseBoton && icono("ruta"), "Cómo llegar")
     ];
+  }
+
+  async function cargarEmergencia() {
+    if (!conSupabase) return;
+    estado.emergencia = (await leerAlmacen("emergencia")).datos;
+    pintarEmergencia();
+    pintarCompartir();
   }
 
   function pintarEmergencia() {
@@ -726,11 +1071,12 @@
       : [crear("li", null, "Todavía no hay albergues publicados. Llama al 911 para saber a dónde ir.")]));
     const cerradas = estado.reportes.filter((r) => r.gravedad === 3);
     $("emergencia-calles").replaceChildren(...(cerradas.length
-      ? cerradas.map((r) => crear("li", null, crear("strong", null, r.calle), r.tipo))
-      : [crear("li", null, "Nadie ha reportado calles sin paso.")]));
+      ? cerradas.map((r) => crear("li", null, crear("strong", null, r.calle), r.tipo + ", " + haceCuanto(r.creado)))
+      : [crear("li", null, estado.hayReportes ? "Nadie ha reportado calles sin paso."
+          : estado.hayReportes === false ? "No pudimos cargar los reportes. Pregunta antes de salir." : "Buscando reportes…")]));
   }
 
-  /* ========== 10. SERVICIOS Y TURISMO ========== */
+  /* ========== 12. SERVICIOS Y TURISMO ========== */
 
   // "8:00" → "08:00". Si no parece una hora, devuelve null.
   const arreglarHora = (t) => (/^\d{1,2}:\d{2}$/.test(t || "") ? t.padStart(5, "0") : null);
@@ -798,7 +1144,94 @@
       crear("article", { class: "turismo-lugar" }, crear("h3", null, t.titulo), crear("p", null, t.texto))));
   }
 
-  /* ========== 11. COMPARTIR POR WHATSAPP ========== */
+  /* ========== 13. DIRECTORIO ========== */
+
+  const CATEGORIAS = ["Mototaxi", "Pescado y mariscos", "Gasfitero", "Electricista", "Tienda", "Restaurante", "Hospedaje", "Tours", "Otro"];
+  let categoriaElegida = "";
+
+  // "Gasfitería" → "gasfiteria": para que la búsqueda no dependa de tildes ni mayúsculas
+  const simplificar = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  async function cargarNegocios() {
+    const r = await leerAlmacen("negocios");
+    estado.negocios = Array.isArray(r.datos) ? r.datos : [];
+    estado.faltanNegocios = r.datos ? "" : "No pudimos cargar todos los negocios. " + queHacer(r);
+    pintarDirectorio();
+  }
+
+  // Los de datos.json más los que aprobaron los moderadores, por orden alfabético
+  const todosLosNegocios = () => [...listaManual("directorio"), ...estado.negocios]
+    .filter((n) => n && n.nombre)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+  // 0991234567 → https://wa.me/593991234567. Solo los celulares tienen WhatsApp.
+  function enlaceWhatsApp(telefono) {
+    const n = soloNumeros(telefono).replace(/^(\+?593)/, "0");
+    return /^09\d{8}$/.test(n) ? "https://wa.me/593" + n.slice(1) : null;
+  }
+
+  function pintarDirectorio() {
+    const negocios = todosLosNegocios();
+    const usadas = CATEGORIAS.filter((c) => negocios.some((n) => n.categoria === c));
+    if (!usadas.includes(categoriaElegida)) categoriaElegida = "";
+    $("directorio-filtros").hidden = !negocios.length;
+    $("categorias").replaceChildren(...["", ...usadas].map((c) => crear("button", {
+      type: "button", class: "pastilla", "aria-pressed": String(c === categoriaElegida),
+      onclick: () => { categoriaElegida = c; pintarDirectorio(); $("categorias").querySelector('[aria-pressed="true"]').focus(); }
+    }, c || "Todos")));
+
+    const buscado = simplificar($("buscar-negocio").value.trim());
+    const encontrados = negocios.filter((n) => (!categoriaElegida || n.categoria === categoriaElegida) &&
+      simplificar(n.nombre + " " + n.categoria + " " + (n.detalle || "")).includes(buscado));
+    const cuantos = !negocios.length ? "Todavía no hay negocios en la lista. Inscribe el tuyo: es gratis."
+      : !encontrados.length ? "No encontramos negocios con esa búsqueda."
+      : encontrados.length === 1 ? "1 negocio" : encontrados.length + " negocios";
+    $("directorio-nota").textContent = !estado.faltanNegocios ? cuantos
+      : negocios.length ? cuantos + ". " + estado.faltanNegocios : estado.faltanNegocios;
+
+    $("negocios-lista").replaceChildren(...encontrados.map((n) => {
+      const whatsapp = enlaceWhatsApp(n.telefono);
+      return crear("li", { class: "negocio" },
+        crear("p", { class: "negocio-nombre" }, n.nombre),
+        crear("p", { class: "negocio-categoria" }, n.categoria),
+        n.detalle && crear("p", null, n.detalle),
+        n.soloAqui && crear("p", { class: "nota" }, "De demostración: solo se ve en este celular."),
+        crear("div", { class: "negocio-botones" },
+          whatsapp && crear("a", { class: "boton boton-whatsapp", href: whatsapp, target: "_blank", rel: "noopener" }, icono("whatsapp"), "WhatsApp"),
+          botonLlamar(n.telefono, "boton-claro")));
+    }));
+  }
+
+  async function inscribirNegocio(evento) {
+    evento.preventDefault();
+    const campos = evento.target.elements;
+    const negocio = {
+      nombre: campos.nombre.value.trim(), categoria: campos.categoria.value,
+      telefono: campos.telefono.value.trim(), detalle: campos.detalle.value.trim() || null
+    };
+    const digitos = soloNumeros(negocio.telefono).replace("+", "").length;
+    const falta = negocio.nombre.length < 2 ? ["Escribe el nombre del negocio.", campos.nombre]
+      : !negocio.categoria ? ["Elige una categoría.", campos.categoria]
+      : digitos < 7 || digitos > 13 || !/^\+?[\d ()-]+$/.test(negocio.telefono) ? ["Escribe un teléfono válido, solo con números.", campos.telefono] : null;
+    if (falta) { decir("mensaje-negocio", "mal", falta[0]); falta[1].focus(); return; }
+    const gracias = conSupabase ? "Recibido. Un moderador lo revisará antes de publicarlo." : "Guardado solo en este celular, porque la página está en modo de demostración.";
+    if (campos.sitio.value) { evento.target.reset(); decir("mensaje-negocio", "bien", gracias); return; }
+    const faltan = faltanSegundos("ultimo_negocio");
+    if (faltan) { decir("mensaje-negocio", "mal", "Espera " + faltan + " segundos para inscribir otro."); return; }
+
+    decir("mensaje-negocio", "espera", "Enviando…");
+    try {
+      await almacen.inscribir(negocio);
+      caja.guardar("ultimo_negocio", Date.now());
+      evento.target.reset();
+      decir("mensaje-negocio", "bien", gracias);
+      if (!conSupabase) await cargarNegocios();
+    } catch (e) {
+      decir("mensaje-negocio", "mal", porQueFallo(e));
+    }
+  }
+
+  /* ========== 14. COMPARTIR POR WHATSAPP ========== */
 
   // Aquí sí van emojis: es un mensaje de WhatsApp, no la página
   function textoParaCompartir() {
@@ -822,7 +1255,7 @@
     $("compartir").href = "https://wa.me/?text=" + encodeURIComponent(textoParaCompartir());
   }
 
-  /* ========== 12. ARRANQUE ========== */
+  /* ========== 15. ARRANQUE ========== */
 
   function pintarTiempo() {
     pintarCabecera();
@@ -835,19 +1268,45 @@
     pintarEmergencia();
     pintarAlbergues();
     pintarServicios();
+    pintarDirectorio();
     pintarTurismo();
   }
 
   let ultimaVez = 0;
   function actualizar() {
     ultimaVez = Date.now();
-    return Promise.all([cargarManual(), cargarTiempo()]);
+    return Promise.all([cargarManual(), cargarTiempo(), cargarEmergencia(), cargarReportes(), cargarNegocios()]);
   }
   // Al volver a la página se buscan datos nuevos si ya pasaron 5 minutos
   function actualizarSiHaceFalta() {
     if (!document.hidden && Date.now() - ultimaVez > 5 * 60000) actualizar();
   }
 
+  // Formularios y botones
+  formulario.addEventListener("submit", enviarReporte);
+  formulario.addEventListener("input", corregir);
+  $("usar-ubicacion").addEventListener("click", usarMiUbicacion);
+  $("foto").addEventListener("change", elegirFoto);
+  $("quitar-foto").addEventListener("click", quitarFoto);
+  $("reportes-mas").addEventListener("click", () => {
+    verTodos = true;
+    pintarReportes();
+    document.querySelectorAll(".reporte-abrir")[EN_LISTA].focus();
+  });
+  $("buscar-negocio").addEventListener("input", pintarDirectorio);
+  $("form-negocio").addEventListener("submit", inscribirNegocio);
+  $("negocio-categoria").append(crear("option", { value: "" }, "Elige una"), ...CATEGORIAS.map((c) => crear("option", { value: c }, c)));
+
+  // El botón flotante lleva al mapa, porque el primer paso es tocarlo.
+  // Se esconde cuando el formulario ya está a la vista.
+  $("flotante").addEventListener("click", (e) => {
+    e.preventDefault();
+    $("lienzo").scrollIntoView({ block: "start" });
+    $("reportar-titulo").focus({ preventScroll: true });
+  });
+  new IntersectionObserver(([f]) => { $("flotante").hidden = f.isIntersecting; }, { rootMargin: "-12% 0px" }).observe(formulario);
+
+  pintarAvisoDemo();
   actualizar();
   iniciarMapa();
   document.addEventListener("visibilitychange", actualizarSiHaceFalta);
