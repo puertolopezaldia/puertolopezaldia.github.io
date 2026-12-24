@@ -2,7 +2,7 @@
 
 Revisión del 24 de diciembre de 2026.
 
-**En corto:** todos los criterios pasan con datos de prueba. Con servicios reales ya se probaron el clima, el mar, los ríos, el mapa y las alertas en una computadora. **Falta probar con cuentas y celulares de verdad:** Supabase, GitHub, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
+**En corto:** todos los criterios pasan con datos de prueba. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/). Con servicios reales se probaron el clima, el mar, los ríos, el mapa y las alertas en una computadora. **Falta probar con cuentas y celulares de verdad:** Supabase, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
@@ -112,8 +112,10 @@ El peso y el tipo de las fotos los aplica el propio Supabase: eso falta verlo en
 | Avisos de Google y de Microsoft | Se activaron las alertas en Chrome y en Edge, en una computadora, y se enviaron con claves de prueba | Llegaron. Al desactivarlas, Chrome salió de la lista en el siguiente envío; Edge tardó cerca de un minuto en informar la baja |
 | Abrir sin conexión en WebKit y en Firefox | Se abrió la página con el mar, el clima, los ríos y el mapa reales, se apagó el servidor de la página y se abrió otra vez | Abre completa y dice de qué hora son los datos |
 | Envío de fotos desde WebKit y Firefox | Se enviaron de verdad a un servidor de esta computadora: directo, después de esperar sin señal y en modo privado | Llegan completas y sin datos ocultos |
+| GitHub Pages | Se abrió la página publicada en el motor de Android y en el del iPhone. En el de Android, también sin señal | Abre completa, con HTTPS y sin errores |
+| GitHub Actions | Se ejecutó una vez la revisión de alertas, a mano y sin Supabase conectado | Todos los pasos en verde. Avisa que falta configurar Supabase |
 
-El archivo `.github/workflows/alertas.yml` se revisó con un lector de YAML, parte por parte. GitHub todavía no lo ha ejecutado.
+Falta ver que las revisiones salgan solas cada media hora y que avisen con Supabase conectado.
 
 ---
 
