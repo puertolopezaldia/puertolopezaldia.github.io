@@ -2,7 +2,7 @@
 
 Revisión del 24 de diciembre de 2026.
 
-**En corto:** todos los criterios pasan con datos de prueba. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/). Con servicios reales se probaron el clima, el mar, los ríos, el mapa y las alertas en una computadora. **Falta probar con cuentas y celulares de verdad:** Supabase, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
+**En corto:** todos los criterios pasan con datos de prueba. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/) y conectada a Supabase. Con servicios reales, en una computadora, se probaron el clima, el mar, los ríos, el mapa, los reportes con foto, los votos y las alertas. **Falta probar con cuentas y celulares de verdad:** el panel de moderadores, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
@@ -12,7 +12,7 @@ Revisión del 24 de diciembre de 2026.
 | La base de datos: `supabase.sql` en un PostgreSQL de verdad | 34 | Pasan todas |
 | El programa de alertas | 24 | Pasan todas |
 
-**Cómo funcionan.** Ninguna prueba sale a internet: las respuestas de los servicios están simuladas con datos parecidos a los reales, en `pruebas/datos/`. Una prueba falla si aparece un error en la consola o si la página pide algo a un sitio no previsto. El Supabase simulado ejecuta el `supabase.sql` de este proyecto, con todos sus candados: lo que la base no permite, falla igual que en la vida real.
+**Cómo funcionan.** Ninguna prueba sale a internet: las respuestas de los servicios están simuladas con datos parecidos a los reales, en `pruebas/datos/`. Una prueba falla si aparece un error en la consola o si la página pide algo a un sitio no previsto. El Supabase simulado ejecuta el `supabase.sql` de este proyecto, con todos sus candados: lo que la base no permite, falla igual que en la vida real. Las claves de `js/config.js` no se usan nunca en las pruebas: así ninguna toca la base de verdad.
 
 **Qué no cubren los otros motores.** La herramienta de pruebas (Playwright) solo sabe simular la página sin conexión y los avisos en Chromium: por eso las fases C y E no corren en WebKit ni en Firefox. Abrir sin conexión se probó ahí a mano. WebKit no es un iPhone de verdad: la prueba con uno sigue pendiente.
 
@@ -34,10 +34,10 @@ Revisión del 24 de diciembre de 2026.
 
 | Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
 |---|---|---|---|
-| Un reporte con foto de 2400 px se envía y aparece en la lista y en el mapa | Sí | En modo demostración y con Supabase simulado, donde otro celular también lo ve | Enviar uno con la cámara de un Android |
+| Un reporte con foto de 2400 px se envía y aparece en la lista y en el mapa | Sí | En modo demostración, con Supabase simulado y con el Supabase real. En los dos últimos, otro celular también lo ve | Enviar uno con la cámara de un Android |
 | La foto comprimida pesa menos de 480 KB | Sí | Se abre el archivo guardado: pesa menos, mide 1280 px como máximo y ya no lleva datos ocultos, como el lugar | Fotos de un celular barato |
 | Una calle `<img src=x onerror=alert(1)>` se ve como texto | Sí | En la lista, el mapa, la emergencia, el panel y `datos.json` | Nada |
-| El voto se cuenta una vez y el segundo botón queda desactivado | Sí | En los dos modos. La base también rechaza un segundo voto que se salte la página | Votar desde dos celulares |
+| El voto se cuenta una vez y el segundo botón queda desactivado | Sí | En los dos modos y en el Supabase real. La base también rechaza un segundo voto que se salte la página | Votar desde dos celulares |
 | El filtro de categoría y el buscador del directorio funcionan | Sí | Busca sin importar tildes ni mayúsculas | Nada |
 
 ### Fase C: sin conexión
@@ -68,7 +68,7 @@ Revisión del 24 de diciembre de 2026.
 
 | Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
 |---|---|---|---|
-| `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Ejecutarlo en el Supabase real |
+| `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Nada: ya se ejecutó en el Supabase real |
 | Capturas de cada sección en celular, escritorio y oscuro | Sí | 51 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
 | README.md y TESTING.md completos | Sí | Se revisaron los enlaces, los archivos que nombran y que los ejemplos estén bien escritos | Que alguien sin experiencia siga la guía y diga dónde se trabó |
 
@@ -76,7 +76,7 @@ Revisión del 24 de diciembre de 2026.
 
 ## `supabase.sql`, parte por parte
 
-Se ejecutó dos veces seguidas, sin errores, en un PostgreSQL 19 con los mismos roles de Supabase. Después se comprobó qué puede hacer cada persona: alguien de la calle, una moderadora, alguien que entró con su correo sin ser moderador y el programa de alertas.
+Se ejecutó dos veces seguidas, sin errores, en un PostgreSQL 19 con los mismos roles de Supabase, y una vez en el proyecto real, que usa PostgreSQL 17. En el de pruebas se comprobó qué puede hacer cada persona: alguien de la calle, una moderadora, alguien que entró con su correo sin ser moderador y el programa de alertas.
 
 | Parte | Qué se comprobó |
 |---|---|
@@ -87,7 +87,7 @@ Se ejecutó dos veces seguidas, sin errores, en un PostgreSQL 19 con los mismos 
 | Freno contra el abuso | Por minuto y entre todos: 30 reportes, 200 votos, 100 celulares y 10 negocios |
 | Carpeta `fotos` | Pública, 512 000 bytes, solo JPEG. Solo se sube la foto de un reporte ya enviado, y solo los moderadores borran |
 
-El peso y el tipo de las fotos los aplica el propio Supabase: eso falta verlo en un proyecto real.
+El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real rechazó un PNG, un archivo de 600 KB y una foto sin reporte.
 
 ---
 
@@ -112,6 +112,9 @@ El peso y el tipo de las fotos los aplica el propio Supabase: eso falta verlo en
 | Avisos de Google y de Microsoft | Se activaron las alertas en Chrome y en Edge, en una computadora, y se enviaron con claves de prueba | Llegaron. Al desactivarlas, Chrome salió de la lista en el siguiente envío; Edge tardó cerca de un minuto en informar la baja |
 | Abrir sin conexión en WebKit y en Firefox | Se abrió la página con el mar, el clima, los ríos y el mapa reales, se apagó el servidor de la página y se abrió otra vez | Abre completa y dice de qué hora son los datos |
 | Envío de fotos desde WebKit y Firefox | Se enviaron de verdad a un servidor de esta computadora: directo, después de esperar sin señal y en modo privado | Llegan completas y sin datos ocultos |
+| Supabase, la base | Se ejecutó `supabase.sql` en el proyecto real y se revisó cómo quedó | Las 7 tablas con candado, y la carpeta de fotos con sus límites |
+| Supabase, los reportes | Se envió un reporte con una foto de 2400 px desde el motor de Android y se abrió la página en el del iPhone, donde también se votó | Se ve en la lista y en el mapa. La foto quedó en 173 KB, mide 960×1280 y no lleva datos ocultos. Al repetir el voto, la base lo rechaza |
+| Supabase, los candados | Con la clave pública se intentó cambiar y borrar el reporte, tocar la emergencia, aprobar un negocio, y borrar y cambiar la foto. También ver quién votó, los moderadores y los celulares con alertas | No permitió nada de eso |
 | GitHub Pages | Se abrió la página publicada en el motor de Android y en el del iPhone. En el de Android, también sin señal | Abre completa, con HTTPS y sin errores |
 | GitHub Actions | Se ejecutó una vez la revisión de alertas, a mano y sin Supabase conectado | Todos los pasos en verde. Avisa que falta configurar Supabase |
 
@@ -127,7 +130,7 @@ Hazlo en este orden, a medida que sigues el [README](README.md):
 |---|---|---|---|
 | 1 | Celular barato, con datos móviles | Abre la página recién publicada (paso 1) | Carga en pocos segundos y se lee bien bajo el sol |
 | 2 | Sin señal | Ábrela una vez, pon el modo avión y ábrela otra vez | Abre con los últimos datos y dice «sin conexión» |
-| 3 | Supabase | Pasos 2 y 3. Envía un reporte con foto desde un celular | Se ve en otro celular, con la foto |
+| 3 | Reporte con foto | Envía uno desde un celular, con la cámara | Se ve en otro celular, con la foto |
 | 4 | Reporte sin señal | En modo avión, envía un reporte con foto. Después quita el modo avión | Se envía solo y lo avisa |
 | 5 | Votos | Vota por el mismo reporte desde dos celulares | Cada celular vota una sola vez |
 | 6 | Panel | Paso 6. Prueba Resuelto, Falso, Aprobar y la emergencia | El cambio se ve en la página pública |

@@ -15,8 +15,8 @@ window.CONFIG = {
 
   // ---------- Supabase (reportes, votos, negocios y modo emergencia) ----------
   // Si los dejas vacíos, la página funciona en modo de demostración.
-  SUPABASE_URL: "",      // Ejemplo: "https://abcdefgh.supabase.co"
-  SUPABASE_CLAVE: "",    // "Publishable key": empieza con sb_publishable_
+  SUPABASE_URL: "https://virrnvpjgkizpqnfmitb.supabase.co",
+  SUPABASE_CLAVE: "sb_publishable_EBHecjjm-E4IMP3AqeoFPw_37nLkjyB",   // Es pública: empieza con sb_publishable_
 
   // ---------- Alertas (opcional) ----------
   VAPID_PUBLICA: "",     // Clave PÚBLICA de las notificaciones. Se crea en scripts/claves.html

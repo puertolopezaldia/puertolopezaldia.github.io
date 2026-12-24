@@ -22,6 +22,8 @@ export const responder = (ruta, datos, codigo = 200) => ruta.fulfill({
   body: typeof datos === "string" ? datos : JSON.stringify(datos)
 });
 
+const SIN_CLAVES = { SUPABASE_URL: "", SUPABASE_CLAVE: "", VAPID_PUBLICA: "", TELEGRAM_CANAL: "" };
+
 /*
   Prepara internet simulado para una página o un contexto.
   opciones:
@@ -32,7 +34,8 @@ export const responder = (ruta, datos, codigo = 200) => ruta.fulfill({
     hora     otra hora para el reloj
 */
 export async function simular(destino, pagina, opciones = {}) {
-  if (opciones.supabase) opciones = { ...opciones, config: { SUPABASE_URL: URL_FALSA, SUPABASE_CLAVE: CLAVE_PUBLICA, ...opciones.config } };
+  // Las claves de verdad que haya en js/config.js nunca se usan en las pruebas: así no tocan la base real
+  opciones = { ...opciones, config: { ...SIN_CLAVES, ...(opciones.supabase && { SUPABASE_URL: URL_FALSA, SUPABASE_CLAVE: CLAVE_PUBLICA }), ...opciones.config } };
   const s = { fallas: new Set(opciones.fallas || []), errores: [], desconocidas: [], pedidos: [], permitirErrores: [], ...opciones, manual: opciones.manual || leerJSON("manual.json") };
   s.fallas = new Set(opciones.fallas || []);
 
@@ -62,13 +65,11 @@ export async function simular(destino, pagina, opciones = {}) {
     ? servicio("mar", () => s.mar || leer("mar.json")) : servicio("marExtra", leer("mar_opcional.json")))(ruta));
   await rutear("https://overpass-api.de/**", servicio("rios", leer("rios.json")));
   await rutear("**/PuertoLopez/datos.json", (ruta) => (s.fallas.has("manual") ? ruta.abort("internetdisconnected") : responder(ruta, s.manual)));
-  if (opciones.config) {
-    const original = fs.readFileSync(path.join(RAIZ, "js/config.js"), "utf8");
-    await rutear("**/js/config.js", (ruta) => ruta.fulfill({
-      status: 200, headers: { "content-type": "text/javascript; charset=utf-8" },
-      body: original + "\nObject.assign(window.CONFIG, " + JSON.stringify(opciones.config) + ");"
-    }));
-  }
+  const original = fs.readFileSync(path.join(RAIZ, "js/config.js"), "utf8");
+  await rutear("**/js/config.js", (ruta) => ruta.fulfill({
+    status: 200, headers: { "content-type": "text/javascript; charset=utf-8" },
+    body: original + "\nObject.assign(window.CONFIG, " + JSON.stringify(opciones.config) + ");"
+  }));
 
   if (opciones.supabase) {
     opciones.supabase.desfase = new Date(opciones.hora || AHORA).getTime() - Date.now();
