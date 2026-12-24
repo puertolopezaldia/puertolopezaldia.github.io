@@ -25,6 +25,7 @@ const PAGINA_URL = "https://prueba.github.io/PuertoLopez/";
 const TODO = { SUPABASE_CLAVE_SECRETA: CLAVE_SECRETA, VAPID_PRIVADA, TELEGRAM_TOKEN: "123:token-de-prueba", TELEGRAM_CHAT_ID: "@canal_de_prueba", PAGINA_URL };
 
 let supabase, servidor, direccion, mundo;
+const carpetas = [];                 // las temporales, para borrarlas al final
 
 /* ---------- Internet simulado ---------- */
 before(async () => {
@@ -60,7 +61,12 @@ before(async () => {
   await new Promise((r) => servidor.listen(0, "127.0.0.1", r));
   direccion = "http://127.0.0.1:" + servidor.address().port;
 });
-after(async () => { servidor.closeAllConnections(); servidor.close(); await supabase.bd.close(); });
+after(async () => {
+  servidor.closeAllConnections();
+  servidor.close();
+  for (const carpeta of carpetas) fs.rmSync(carpeta, { recursive: true, force: true });
+  await supabase.bd.close();
+});
 beforeEach(async () => {
   await supabase.limpiar();
   await supabase.bd.exec("alter table public.push_suscripciones disable trigger limite_push");      // para anotar muchos de golpe
@@ -93,6 +99,7 @@ const olas = (alto) => { mundo.mar.hourly.wave_height = mundo.mar.hourly.wave_he
 const lluvia = (porHora) => { mundo.clima.hourly.precipitation = mundo.clima.hourly.precipitation.map(() => porHora); };
 function carpetaCon(archivos) {
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "alertas-"));
+  carpetas.push(carpeta);
   for (const [nombre, contenido] of Object.entries(archivos)) fs.writeFileSync(path.join(carpeta, nombre), typeof contenido === "string" ? contenido : JSON.stringify(contenido));
   return carpeta;
 }
