@@ -206,7 +206,7 @@
             <button type="button" class="boton boton-claro" id="enviar-pendientes">Enviar ahora</button>
           </div>
           <p class="aviso aviso-gris" id="reportes-aviso" hidden></p>
-          <ul class="reportes" id="reportes-lista"></ul>
+          <ul class="reportes" id="reportes-lista"><li class="vacio">Cargando…</li></ul>
           <button type="button" class="boton boton-claro boton-ancho" id="reportes-mas" hidden></button>
         </div>
       </div>
@@ -217,7 +217,7 @@
     <div class="ancho">
       <h2>El mar</h2>
       <p class="aviso aviso-gris" id="mar-aviso" hidden></p>
-      <div class="fichas" id="mar-fichas"></div>
+      <div class="fichas" id="mar-fichas"><p class="vacio">Cargando…</p></div>
       <figure class="grafico" id="grafico-olas" hidden></figure>
       <h3>Para salir a pescar</h3>
       <div class="dias" id="mar-dias"></div>
@@ -229,7 +229,7 @@
     <div class="ancho">
       <h2>El clima</h2>
       <p class="aviso aviso-gris" id="clima-aviso" hidden></p>
-      <div class="fichas" id="clima-fichas"></div>
+      <div class="fichas" id="clima-fichas"><p class="vacio">Cargando…</p></div>
       <p class="aviso aviso-amarillo" id="suelo-cargado" hidden>Suelo cargado de agua: ojo con quebradas.</p>
       <figure class="grafico" id="grafico-lluvia" hidden></figure>
       <h3>Los próximos días</h3>
@@ -258,11 +258,14 @@
     <div class="ancho">
       <h2>Servicios de hoy</h2>
       <p class="aviso aviso-gris" id="manual-aviso" hidden></p>
-      <div class="farmacia" id="farmacia"></div>
+      <div class="farmacia" id="farmacia"><p>Cargando…</p></div>
       <div class="cortes" id="cortes"></div>
       <p class="nota" id="fuentes-cortes"></p>
       <h3>Teléfonos</h3>
-      <ul class="telefonos" id="telefonos"></ul>
+      <!-- El 911 está escrito aquí para que se vea aunque datos.json tarde o no llegue -->
+      <ul class="telefonos" id="telefonos">
+        <li class="telefono"><span class="telefono-nombre">ECU 911: emergencias</span><a class="boton" href="tel:911"><svg class="icono" aria-hidden="true"><use href="#i-telefono"></use></svg>Llamar al 911</a></li>
+      </ul>
     </div>
   </section>
 
@@ -299,7 +302,7 @@
   <section class="seccion seccion-arena" id="turismo">
     <div class="ancho">
       <h2>Para visitar</h2>
-      <div class="turismo" id="turismo-lista"></div>
+      <div class="turismo" id="turismo-lista"><p class="vacio">Cargando…</p></div>
     </div>
   </section>
 
@@ -319,6 +322,7 @@
       <li><a href="https://www.gestionderiesgos.gob.ec" target="_blank" rel="noopener">Gestión de Riesgos</a></li>
       <li><a href="https://www.ecu911.gob.ec" target="_blank" rel="noopener">ECU 911</a></li>
     </ul>
+    <p><a class="pie-proyecto" href="landing.html">Conoce el proyecto y cómo ayudar</a></p>
     <p>Página comunitaria, gratuita y sin anuncios. Para reportar no pedimos tu nombre ni tu teléfono. No usamos rastreadores. <span id="manual-fecha"></span></p>
     <p>Mar y clima: Open-Meteo. Temperatura normal del mar: NOAA. Mapa y ríos: colaboradores de OpenStreetMap.</p>
   </div>

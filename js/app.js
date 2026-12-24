@@ -70,16 +70,30 @@
   async function cargarManual() {
     const r = await traer("manual", () => pedir("datos.json", { cache: "no-cache" }));
     estado.manual = r;
-    const aviso = $("manual-aviso");
-    aviso.hidden = !(r.malEscrito || !r.datos);
+    const aviso = $("manual-aviso"), malos = malEscritos();
+    aviso.hidden = !(r.malEscrito || !r.datos || malos.length);
     aviso.textContent = r.malEscrito
       ? "El archivo datos.json tiene un error de escritura." + (r.datos ? " Se muestran los últimos datos buenos." : "")
-      : "No pudimos cargar los servicios. Revisa tu señal.";
+      : !r.datos ? "No pudimos cargar los servicios. Revisa tu señal."
+      : "En datos.json hay algo mal escrito: " + malos.join(", ") + ". Por eso puede faltar información.";
     pintarTodo();
   }
   const manual = () => (estado.manual && estado.manual.datos) || {};
   const listaManual = (nombre) => (Array.isArray(manual()[nombre]) ? manual()[nombre] : []);
   const umbrales = () => N.completar(manual().umbrales);
+
+  // Lo que tiene mal la fecha, la hora o el lugar no se puede mostrar bien. Se avisa cuál es
+  // ("corte 2" es el segundo de la lista), para que quien lo escribió lo corrija.
+  function malEscritos() {
+    if (!estado.manual.datos) return [];
+    const malos = [], fecha = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+    const revisar = (nombre, lista, sirve) => (Array.isArray(lista) ? lista : []).forEach((dato, i) => { if (!dato || !sirve(dato)) malos.push(nombre + " " + (i + 1)); });
+    revisar("corte", manual().cortes, (c) => ["luz", "agua"].includes(c.servicio) && fecha.test(c.fecha) && arreglarHora(c.desde) && arreglarHora(c.hasta));
+    revisar("farmacia", manual().farmacias_turno, (f) => f.nombre && fecha.test(f.desde) && fecha.test(f.hasta));
+    revisar("albergue", (manual().emergencia || {}).albergues, (a) => a.nombre && tieneLugar(a));
+    if (N.umbralesMalos(manual().umbrales)) malos.push("umbrales");
+    return malos;
+  }
 
   /* ========== 2. CABECERA ========== */
 
@@ -153,6 +167,7 @@
     if (conDatos.some((p) => p.buscando)) texto.textContent = "buscando datos nuevos. Por ahora, datos " + cuando;
     else if (conDatos.some((p) => p.viejo && p.sinRed)) texto.textContent = "sin conexión, datos " + cuando;
     else if (conDatos.some((p) => p.viejo)) texto.textContent = "no se pudo actualizar, datos " + cuando;
+    else if (cargando) texto.textContent = "Buscando los datos de hoy…";     // llegó una mitad y la otra viene en camino
     else if (conDatos.length < partes.length) texto.textContent = "Falta una parte de los datos. Lo demás es de hoy a las " + hora;
     else texto.textContent = "Actualizado hoy a las " + hora;
   }
@@ -578,12 +593,15 @@
     nota.textContent = tramos.length + (tramos.length === 1 ? " tramo de río o quebrada" : " tramos de ríos y quebradas") + " en el mapa" + detalle + ".";
   }
 
+  // ¿La ubicación está en Ecuador? Si alguien cambia la latitud por la longitud, o se olvida
+  // de un signo menos, "Cómo llegar" mandaría a la gente a otra parte del mundo.
+  const tieneLugar = (a) => esNumero(a.lat) && esNumero(a.lon) && a.lat > -5.1 && a.lat < 1.5 && a.lon > -81.2 && a.lon < -75.1;
   const comoLlegar = (lugar) => "https://www.google.com/maps/dir/?api=1&destination=" + Number(lugar.lat) + "," + Number(lugar.lon);
 
   function pintarAlbergues() {
     if (!mapa || !capas.albergues) return;
     capas.albergues.clearLayers();
-    for (const a of albergues().filter((x) => esNumero(x.lat) && esNumero(x.lon))) {
+    for (const a of albergues().filter(tieneLugar)) {
       window.L.marker([a.lat, a.lon], {
         icon: window.L.divIcon({ className: "", html: crear("span", { class: "letra-a" }, "A"), iconSize: [30, 30] }),
         title: "Albergue: " + a.nombre, alt: "Albergue: " + a.nombre
@@ -1089,17 +1107,28 @@
       pedido.onupgradeneeded = () => pedido.result.createObjectStore("cola", { keyPath: "id" });
       pedido.onerror = () => fallo(pedido.error);
       pedido.onsuccess = () => {
-        const bd = pedido.result, t = bd.transaction("cola", modo);
-        const r = accion(t.objectStore("cola"));
-        t.oncomplete = () => { bd.close(); listo(r.result); };
-        t.onabort = () => { bd.close(); fallo(t.error); };
+        try {
+          const bd = pedido.result, t = bd.transaction("cola", modo);
+          const r = accion(t.objectStore("cola"));
+          t.oncomplete = () => { bd.close(); listo(r.result); };
+          t.onabort = () => { bd.close(); fallo(t.error); };
+        } catch (e) { fallo(e); }
       };
     });
   }
-  // Si el navegador no deja guardar (por ejemplo, en modo incógnito), estas dos no fallan
-  const guardarEnCola = (p) => almacenCola("readwrite", (c) => c.put(p)).then(() => true, () => false);
+  async function cambiarFoto(p, cambiar) {
+    return p.foto ? { ...p, foto: { grande: await cambiar(p.foto.grande), mini: await cambiar(p.foto.mini) } } : p;
+  }
+  // En la cola la foto se guarda como bytes sueltos, no como Blob: el iPhone en modo privado no
+  // acepta guardar un Blob, y Firefox lo deja vacío cuando el reporte se vuelve a escribir.
+  // Si el navegador no deja guardar nada, estas tres no fallan: guardarEnCola devuelve false.
+  const guardarEnCola = (p) => cambiarFoto(p, (foto) => foto.arrayBuffer())
+    .then((dato) => almacenCola("readwrite", (c) => c.put(dato)))
+    .then(() => true, () => false);
   const quitarDeCola = (id) => almacenCola("readwrite", (c) => c.delete(id)).catch(() => {});
-  const verCola = () => almacenCola("readonly", (c) => c.getAll()).catch(() => []);
+  const verCola = () => almacenCola("readonly", (c) => c.getAll())
+    .then((lista) => Promise.all(lista.map((p) => cambiarFoto(p, (bytes) => new Blob([bytes], { type: "image/jpeg" })))))
+    .catch(() => []);
 
   async function pintarPendientes() {
     const lista = (await verCola()).filter((p) => !enCurso.has(p.id));
@@ -1114,13 +1143,15 @@
     vaciando = true;
     const calles = (lista) => lista.map((p) => p.reporte.calle).join(", ");
     const enviados = [], rechazados = [], vencidos = [];
+    let faltoFoto = false;
     for (const p of (await verCola()).sort((a, b) => a.guardado - b.guardado)) {
       if (enCurso.has(p.id)) continue;
       // Avisar de una calle inundada hace más de tres días ya no ayuda a nadie
       if (Date.now() - p.guardado > TRES_DIAS) { await quitarDeCola(p.id); if (!p.avisado) vencidos.push(p); continue; }
       try {
-        await almacen.enviar(p, guardarEnCola);
+        const r = await almacen.enviar(p, guardarEnCola);
         enviados.push(p);
+        faltoFoto = faltoFoto || r.sinFoto;
       } catch (e) {
         if (esPasajero(e)) break;     // todavía no se puede: queda para después
         rechazados.push(p);
@@ -1131,7 +1162,7 @@
     await pintarPendientes();
     if (enviados.length) cargarReportes();
     avisar([
-      enviados.length && "Listo: ya se envió lo que tenías guardado (" + calles(enviados) + ").",
+      enviados.length && "Listo: ya se envió lo que tenías guardado (" + calles(enviados) + ")." + (faltoFoto ? " Alguna foto no se pudo subir." : ""),
       rechazados.length && "No se pudo enviar lo que tenías guardado (" + calles(rechazados) + "). Escríbelo otra vez.",
       vencidos.length && "Pasaron más de tres días sin señal y ya no se envió: " + calles(vencidos) + "."
     ].filter(Boolean).join(" "), rechazados.length || vencidos.length ? "mal" : "bien");
@@ -1149,7 +1180,7 @@
       crear("strong", { class: "ventana-titulo" }, a.nombre),
       a.direccion && crear("p", null, a.direccion),
       a.capacidad && crear("p", null, "Capacidad: " + a.capacidad + " personas"),
-      esNumero(a.lat) && esNumero(a.lon) &&
+      tieneLugar(a) &&
         crear("a", { class: claseBoton || "", href: comoLlegar(a), target: "_blank", rel: "noopener" }, claseBoton && icono("ruta"), "Cómo llegar")
     ];
   }
@@ -1185,7 +1216,7 @@
   /* ========== 13. SERVICIOS Y TURISMO ========== */
 
   // "8:00" → "08:00". Si no parece una hora, devuelve null.
-  const arreglarHora = (t) => (/^\d{1,2}:\d{2}$/.test(t || "") ? t.padStart(5, "0") : null);
+  const arreglarHora = (t) => (/^(([01]?\d|2[0-3]):[0-5]\d|24:00)$/.test(t || "") ? t.padStart(5, "0") : null);
 
   // El corte en curso o el siguiente. Los que ya terminaron no se muestran.
   function proximoCorte(servicio) {
@@ -1378,7 +1409,7 @@
   function ayudaDeAlertas(activas) {
     if (!conAlertas || activas) return "";
     if (!claveDeAlertas()) return "Las alertas al celular todavía no funcionan: VAPID_PUBLICA está mal copiada en js/config.js (README.md, paso 4).";
-    if (!recibeAvisos && esIphone && !navigator.standalone) return "En iPhone, primero pon esta página en tu pantalla de inicio: toca Compartir y luego Agregar a pantalla de inicio. Ábrela desde ese ícono y activa aquí las alertas.";
+    if (!recibeAvisos && esIphone && !navigator.standalone) return "En iPhone, primero pon esta página en tu pantalla de inicio: toca Compartir y luego Agregar a pantalla de inicio (en los más nuevos dice «Agregar a Inicio»). Deja prendido «Abrir como app web». Después ábrela desde el ícono nuevo y activa aquí las alertas.";
     if (!recibeAvisos) return "Este navegador no puede recibir alertas. Abre la página en Chrome" + (canalTelegram ? " o únete al canal de Telegram." : ".");
     if (Notification.permission === "denied") return "Los avisos de esta página están bloqueados. Permite las notificaciones en el ícono que está junto a la dirección, o en los ajustes del celular, y toca «Activar alertas».";
     return "";

@@ -260,8 +260,10 @@ async function leerDeInternet(conSupabase) {
 /* ========== LA REVISIÓN ========== */
 
 let manual = {};
-try { manual = leerJSON(path.join(RAIZ, "datos.json")); }
-catch (e) { problema("datos.json tiene un error de escritura (" + e.message + "). Se usan los umbrales de respaldo."); }
+try {
+  manual = leerJSON(path.join(RAIZ, "datos.json")) || {};
+  if (N.umbralesMalos(manual.umbrales)) problema("Los umbrales de datos.json están mal escritos: se usan los de respaldo. Mira README.md, paso 9.");
+} catch (e) { problema("datos.json tiene un error de escritura (" + e.message + "). Se usan los umbrales de respaldo."); }
 
 async function revisar({ simular, carpeta, prueba }) {
   const conSupabase = !!(SUPABASE && secreto("SUPABASE_CLAVE_SECRETA"));

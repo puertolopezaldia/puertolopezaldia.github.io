@@ -345,13 +345,17 @@ test("usa los umbrales de datos.json, y si está mal escrito avisa y usa los de 
   const copia = carpetaCon({}), datos = path.join(AQUI, "datos");
   for (const f of ["js/config.js", "js/niveles.js", "scripts/alertas.mjs", "scripts/package.json"]) { fs.mkdirSync(path.dirname(path.join(copia, f)), { recursive: true }); fs.copyFileSync(path.join(RAIZ, f), path.join(copia, f)); }
   const probar = (contenido) => { fs.writeFileSync(path.join(copia, "datos.json"), contenido); return ejecutar(["--simular", "--datos", datos], { desde: copia, guion: path.join(copia, "scripts/alertas.mjs") }); };
-  const mas = await probar("\uFEFF" + JSON.stringify({ umbrales: { ola_precaucion: 2.4, ola_peligro: 3 } }));       // con la marca del Bloc de notas
+  const conOlas = (ola_precaucion, ola_peligro) => JSON.stringify({ umbrales: { lluvia24h_precaucion: 20, lluvia24h_peligro: 50, ola_precaucion, ola_peligro } });
+  const mas = await probar("\uFEFF" + conOlas(2.4, 3));       // con la marca del Bloc de notas
   assert.deepEqual(mas, { codigo: 0, salida: EMERGENCIA, errores: "" });
-  const menos = await probar(JSON.stringify({ umbrales: { ola_precaucion: 1, ola_peligro: 2 } }));
+  const menos = await probar(conOlas(1, 2));
   assert.match(menos.salida, /🌊 PELIGRO en el mar\n {2}→ Olas de hasta 2,3 m/);
   const mal = await probar('{ "umbrales": { "ola_precaucion": 9, } }');
   assert.deepEqual([mal.codigo, mal.salida], [1, EMERGENCIA + "\n" + MAR]);
   assert.match(mal.errores, /datos\.json tiene un error de escritura .+ Se usan los umbrales de respaldo\./);
+  const raros = await probar(conOlas(9, 25));                  // olvidaron el punto: no puede apagar las alertas
+  assert.deepEqual([raros.codigo, raros.salida], [1, EMERGENCIA + "\n" + MAR]);
+  assert.match(raros.errores, /Los umbrales de datos\.json están mal escritos: se usan los de respaldo\./);
 });
 
 test("el flujo de GitHub entrega al script todos los secretos que usa", () => {

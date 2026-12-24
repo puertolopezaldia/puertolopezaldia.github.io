@@ -5,6 +5,7 @@
   "scripts": {
     "test": "playwright test && node --test base.test.mjs alertas.test.mjs",
     "pagina": "playwright test",
+    "otros": "playwright test --config=otros.config.mjs",
     "base": "node --test base.test.mjs",
     "alertas": "node --test alertas.test.mjs",
     "capturas": "node capturas.mjs"

@@ -45,8 +45,8 @@ export async function simular(destino, pagina, opciones = {}) {
     if (s.fallas.has(nombre + ":500")) return responder(ruta, { error: true }, 500);
     return responder(ruta, typeof contenido === "function" ? contenido(ruta.request()) : contenido);
   };
-  // Lo que no esté en esta lista se anota y se bloquea
-  await rutear((url) => url.hostname !== "localhost", (ruta) => { s.desconocidas.push(ruta.request().url()); return ruta.abort(); });
+  // Lo que no esté en esta lista se anota y se bloquea. "blob:" es la vista previa de la foto: no sale del celular
+  await rutear((url) => url.hostname !== "localhost" && url.protocol !== "blob:", (ruta) => { s.desconocidas.push(ruta.request().url()); return ruta.abort(); });
   await rutear("https://unpkg.com/leaflet@1.9.4/dist/*", (ruta) => {
     if (s.fallas.has("leaflet")) return ruta.abort("internetdisconnected");
     const archivo = path.basename(new URL(ruta.request().url()).pathname);
@@ -94,10 +94,11 @@ export function vigilar(pagina, s) {
   pagina.on("pageerror", (e) => s.errores.push("Error en el código: " + e.message));
 }
 
-// La consola debe quedar limpia. Cuando la prueba corta internet a propósito,
-// el navegador anota "Failed to load resource": eso es lo único que se acepta.
+// La consola debe quedar limpia. Cuando la prueba corta internet a propósito, el navegador
+// anota que no pudo cargar algo (cada uno con sus palabras): eso es lo único que se acepta.
+const SIN_RED = /Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED|CORS request did not succeed|computed hash is “47DEQpj8HBSa/;   // esa huella es la de un archivo vacío
 export function revisarConsola(s) {
-  const graves = s.errores.filter((t) => !(s.cortado && /Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(t)));
+  const graves = s.errores.filter((t) => !(s.cortado && SIN_RED.test(t)));
   expect(graves, "errores en la consola").toEqual([]);
   expect(s.desconocidas, "pedidos a sitios no previstos").toEqual([]);
 }

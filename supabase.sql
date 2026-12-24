@@ -36,9 +36,11 @@ create table if not exists public.reportes (
   tipo       text not null check (tipo in ('Inundada', 'Desborde', 'Lodo', 'Socavón', 'Poste o árbol caído', 'Alcantarilla', 'Otro')),
   gravedad   smallint not null check (gravedad between 1 and 3),
   detalle    text check (char_length(detalle) <= 300),
-  foto       text check (foto ~ '^[a-z0-9-]{8,64}\.jpg$'),
+  foto       text,
   estado     text not null default 'abierto' check (estado in ('abierto', 'resuelto')),
-  falso      boolean not null default false
+  falso      boolean not null default false,
+  -- La foto se llama igual que su reporte. Así nadie puede nombrar la foto de otro
+  constraint foto_del_reporte check (foto = id::text || '.jpg')
 );
 create index if not exists reportes_creado on public.reportes (creado desc);
 
@@ -52,6 +54,7 @@ create table if not exists public.votos (
   quien      text not null check (quien ~ '^[0-9a-f]{64}$'),
   constraint un_voto_por_celular unique (reporte_id, quien)
 );
+create index if not exists votos_creado on public.votos (creado);
 
 -- Negocios del directorio. Se publican solo cuando un moderador los aprueba.
 create table if not exists public.negocios (
@@ -86,6 +89,7 @@ create table if not exists public.push_suscripciones (
   p256dh   text not null check (char_length(p256dh) between 40 and 200),
   auth     text not null check (char_length(auth) between 10 and 60)
 );
+create index if not exists push_creado on public.push_suscripciones (creado);
 
 -- Último nivel avisado. Lo usa el script para avisar solo cuando algo sube.
 create table if not exists public.estado_alertas (
@@ -163,11 +167,11 @@ create trigger limite_negocios before insert on public.negocios
 
 drop trigger if exists limite_votos on public.votos;
 create trigger limite_votos before insert on public.votos
-  for each row execute function public.limite_por_minuto(600);
+  for each row execute function public.limite_por_minuto(200);
 
 drop trigger if exists limite_push on public.push_suscripciones;
 create trigger limite_push before insert on public.push_suscripciones
-  for each row execute function public.limite_por_minuto(300);
+  for each row execute function public.limite_por_minuto(100);
 
 drop trigger if exists emergencia_actualizado on public.emergencia;
 create trigger emergencia_actualizado before update on public.emergencia

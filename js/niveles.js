@@ -41,14 +41,21 @@ globalThis.Niveles = (function () {
   const redondearOla = (v) => Math.round(v * 10) / 10;
   const redondearLluvia = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 
-  // Si en datos.json falta un umbral o está mal escrito, se usa el de respaldo.
+  // Un error de escritura en datos.json nunca debe apagar las alertas. Cada pareja de
+  // umbrales vale solo si son números, están en orden y no pasan de este tope (así se nota
+  // un 25 escrito en lugar de 2.5). Si no, se usa la de respaldo.
+  const TOPE = { lluvia24h: 300, ola: 6 };
   function completar(umbrales) {
-    const u = {};
-    for (const clave of Object.keys(UMBRALES)) {
-      u[clave] = umbrales && esNumero(umbrales[clave]) ? umbrales[clave] : UMBRALES[clave];
+    const u = {}, dados = umbrales || {};
+    for (const tema of Object.keys(TOPE)) {
+      const p = tema + "_precaucion", q = tema + "_peligro";
+      const vale = esNumero(dados[p]) && esNumero(dados[q]) && dados[p] > 0 && dados[p] < dados[q] && dados[q] <= TOPE[tema];
+      u[p] = (vale ? dados : UMBRALES)[p];
+      u[q] = (vale ? dados : UMBRALES)[q];
     }
     return u;
   }
+  const umbralesMalos = (umbrales) => Object.entries(completar(umbrales)).some(([clave, valor]) => !umbrales || umbrales[clave] !== valor);
 
   // Devuelve 1, 2 o 3. Devuelve 0 cuando no hay dato: nunca se dice
   // "Normal" si en realidad no sabemos.
@@ -132,6 +139,6 @@ globalThis.Niveles = (function () {
   return {
     UMBRALES, NOMBRE, nivel, indiceAhora, urlClima, urlMar, lluvia, mar,
     // Además de la regla, lo que usan los gráficos y las alertas
-    CONSEJO_MAR, completar, lluvia24h, redondearOla, redondearLluvia
+    CONSEJO_MAR, completar, umbralesMalos, lluvia24h, redondearOla, redondearLluvia
   };
 })();

@@ -56,7 +56,8 @@ test("demostración: un reporte con foto de 2400 px aparece en la lista y en el 
   await expect(marcas(page)).toHaveCount(1);
 });
 
-test("Supabase: el reporte y la foto se guardan, y otro celular los ve", async ({ page, abrir, supabase }) => {
+test("Supabase: el reporte y la foto se guardan, y otro celular los ve", async ({ page, abrir, supabase, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright no puede leer las fotos que envía WebKit. Que lleguen completas se revisa más abajo");
   const foto = conDatosOcultos(await crearFoto(page, 2400, 1800, 1));      // con mucho ruido: la peor foto posible
   await abrir({ supabase }); await listo(page);
   await expect(page.locator("#aviso-demo")).toBeHidden();
@@ -273,6 +274,53 @@ for (const [codigo, razon] of [[503, "El servicio no responde."], [429, "Hay dem
     await expect(filas(page)).toHaveCount(1);
   });
 }
+
+for (const privado of [false, true]) {
+  test("la foto que esperó en el celular se envía completa" + (privado ? ", también en el modo privado del iPhone" : ""), async ({ page, abrir, supabase }) => {
+    const foto = await crearFoto(page, 1600, 1200, 0.3);
+    await page.addInitScript((privado) => {
+      // En modo privado, el iPhone se niega a guardar un Blob
+      const poner = IDBObjectStore.prototype.put;
+      if (privado) IDBObjectStore.prototype.put = function (dato) { const r = poner.call(this, dato); if (dato.foto && dato.foto.grande instanceof Blob) this.transaction.abort(); return r; };
+      // Anota cuánto pesa cada foto en el momento de subirla
+      const pedir = window.fetch;
+      window.fotosSubidas = [];
+      window.fetch = async (direccion, opciones) => {
+        if (opciones && opciones.body instanceof FormData) for (const v of opciones.body.values()) if (v instanceof Blob) window.fotosSubidas.push(await v.arrayBuffer().then((b) => b.byteLength, () => 0));
+        return pedir(direccion, opciones);
+      };
+    }, privado);
+    const s = await abrir({ supabase }); await listo(page);
+    s.cortado = true;
+    supabase.fallar = (p) => (p.metodo === "POST" ? 503 : 0);
+    await llenar(page, { foto });
+    await enviar(page);
+    await expect(mensaje(page)).toHaveText("El servicio no responde. Tu reporte quedó guardado en este celular. Se enviará en unos minutos.");
+    supabase.fallar = null;
+    await page.reload();
+    await expect(page.locator("#globo")).toHaveText("Listo: ya se envió lo que tenías guardado (Calle de prueba, frente al parque).");
+    const pesos = await page.evaluate(() => window.fotosSubidas);
+    expect(pesos).toHaveLength(2);
+    expect(pesos[0]).toBeGreaterThan(20000); expect(pesos[0]).toBeLessThan(480000);
+    expect(pesos[1]).toBeGreaterThan(500); expect(pesos[1]).toBeLessThan(30000);
+    expect([...supabase.fotos.keys()]).toHaveLength(2);
+    await expect(page.locator("#pendientes")).toBeHidden();
+  });
+}
+
+test("si la foto que esperaba no se pudo subir, lo dice", async ({ page, abrir, supabase }) => {
+  const foto = await crearFoto(page, 600, 400);
+  const s = await abrir({ supabase }); await listo(page);
+  s.cortado = true;
+  supabase.fallar = (p) => (p.metodo === "POST" ? 503 : 0);
+  await llenar(page, { foto });
+  await enviar(page);
+  await expect(mensaje(page)).toContainText("quedó guardado en este celular");
+  supabase.fallar = (p) => (p.ruta.startsWith("/storage") ? 400 : 0);
+  await page.getByRole("button", { name: "Enviar ahora" }).click();
+  await expect(page.locator("#globo")).toHaveText("Listo: ya se envió lo que tenías guardado (Calle de prueba, frente al parque). Alguna foto no se pudo subir.");
+  await expect(filas(page)).toHaveCount(1);
+});
 
 test("si la base rechaza el dato, lo dice, no lo guarda y no borra lo escrito", async ({ page, abrir, supabase }) => {
   const s = await abrir({ supabase }); await listo(page);

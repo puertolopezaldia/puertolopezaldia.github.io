@@ -161,9 +161,15 @@ test("Ver en el mapa abre la página en ese punto", async ({ page, abrir, supaba
   await expect(enlace).toHaveAttribute("href", "./?lat=-1.5312&lon=-80.7955#mapa");
   await page.goto("./?lat=-1.5312&lon=-80.7955#mapa");
   await expect(page.locator("#nota-rios")).toContainText("tramos");
-  const mapa = await page.locator("#lienzo").boundingBox(), punto = await page.locator("path.marca-reporte").boundingBox();
-  expect(Math.abs(punto.x + punto.width / 2 - (mapa.x + mapa.width / 2))).toBeLessThan(3);
-  expect(Math.abs(punto.y + punto.height / 2 - (mapa.y + mapa.height / 2))).toBeLessThan(3);
+  await expect(page.locator("path.marca-reporte")).toHaveCount(1);
+  // El mapa y el punto se miden en el mismo instante: la página todavía puede estar acomodándose
+  const [dx, dy] = await page.evaluate(() => {
+    const centro = (q) => { const c = document.querySelector(q).getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; };
+    const mapa = centro("#lienzo"), punto = centro("path.marca-reporte");
+    return [punto[0] - mapa[0], punto[1] - mapa[1]];
+  });
+  expect(Math.abs(dx)).toBeLessThan(3);
+  expect(Math.abs(dy)).toBeLessThan(3);
 });
 
 test("Aprobar, Rechazar y Quitar negocios", async ({ page, context, abrir, supabase }) => {

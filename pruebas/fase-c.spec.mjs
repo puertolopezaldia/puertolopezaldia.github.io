@@ -147,8 +147,11 @@ test("un reporte guardado hace más de tres días ya no se envía, y lo dice", a
   expect((await supabase.bd.query("select 1 from public.reportes")).rows).toHaveLength(0);
 });
 
-test("si el celular no puede guardar el reporte, lo dice y no borra lo escrito", async ({ page, abrir, supabase }) => {
-  await page.addInitScript(() => { indexedDB.open = () => { throw new Error("modo incógnito"); }; });
+for (const [caso, romper] of [
+  ["no deja abrir el almacén", () => { indexedDB.open = () => { throw new Error("no se puede"); }; }],
+  ["abre el almacén pero no deja usarlo", () => { IDBDatabase.prototype.transaction = () => { throw new Error("no se puede"); }; }]
+]) test("si el celular " + caso + ", lo dice y no borra lo escrito", async ({ page, abrir, supabase }) => {
+  await page.addInitScript(romper);
   const s = await abrir({ supabase }); await listo(page);
   s.cortado = true; supabase.cortado = true;
   await reportar(page);

@@ -46,9 +46,10 @@ for (const automaticos of [false, true]) {
     const r = { lat: -1.56, lon: -80.81, calle: "'Calle de prueba'", tipo: "'Inundada'", gravedad: 3, ...cambios };
     return `insert into reportes (${Object.keys(r).join(",")}) values (${Object.values(r).join(",")})`;
   };
-  const idNuevo = async (cambios) => {
+  // Envía un reporte y devuelve su id. Con { foto: true } nombra su propia foto
+  const idNuevo = async ({ foto, ...cambios } = {}) => {
     const id = crypto.randomUUID();
-    await anon(reporte({ id: `'${id}'`, ...cambios }));
+    await anon(reporte({ id: `'${id}'`, ...(foto && { foto: `'${id}.jpg'` }), ...cambios }));
     return id;
   };
   // Para que el freno de 30 por minuto no estorbe a las demás pruebas
@@ -66,7 +67,7 @@ for (const automaticos of [false, true]) {
     });
 
     await t.test("cualquiera envía un reporte y lo ve en la página", async () => {
-      const id = await idNuevo({ detalle: "'Detalle de prueba'", foto: "'0f3c9a52-aaaa-4bbb-8ccc-123456789012.jpg'" });
+      const id = await idNuevo({ detalle: "'Detalle de prueba'", foto: true });
       const [r] = await anon(`select * from reportes_visibles where id = '${id}'`);
       assert.equal(r.calle, "Calle de prueba");
       assert.deepEqual([r.gravedad, r.sigue, r.ya_bien], [3, 0, 0]);
@@ -117,7 +118,7 @@ for (const automaticos of [false, true]) {
     });
 
     await t.test("la moderadora resuelve, marca falso, reabre y quita la foto", async () => {
-      const id = await idNuevo({ foto: "'11112222-aaaa-4bbb-8ccc-123456789012.jpg'" });
+      const id = await idNuevo({ foto: true });
       const ver = async () => (await anon(`select 1 from reportes_visibles where id = '${id}'`)).length;
       await moderadora(`update reportes set estado = 'resuelto' where id = '${id}'`); assert.equal(await ver(), 0);
       await moderadora(`update reportes set estado = 'abierto', falso = false where id = '${id}'`); assert.equal(await ver(), 1);
@@ -211,17 +212,17 @@ for (const automaticos of [false, true]) {
 
     await t.test("fotos: subir solo con nombre válido; borrar solo moderadores", async () => {
       const subir = (nombre, carpeta = "fotos") => anon(`insert into storage.objects (bucket_id, name) values ('${carpeta}', '${nombre}')`);
-      const id = "1f3c9a52-aaaa-4bbb-8ccc-123456789012";
       // Sin un reporte que la nombre, la foto no entra
-      await falla(subir(id + ".jpg"), "42501");
-      const suyo = await idNuevo({ foto: `'${id}.jpg'` });
+      await falla(subir(crypto.randomUUID() + ".jpg"), "42501");
+      const id = await idNuevo({ foto: true });
+      // Otro reporte no puede nombrar esa foto: al marcarlo falso se borraría la ajena
+      await falla(anon(reporte({ foto: `'${id}.jpg'` })), "23514");
       await subir(id + ".jpg"); await subir(id + "-mini.jpg");
       await falla(subir(id + "-otra.jpg"), "42501");
       // Si el reporte ya se cerró, tampoco
-      const cerrado = await idNuevo({ foto: "'2f3c9a52-aaaa-4bbb-8ccc-123456789012.jpg'" });
+      const cerrado = await idNuevo({ foto: true });
       await moderadora(`update reportes set estado = 'resuelto' where id = '${cerrado}'`);
-      await falla(subir("2f3c9a52-aaaa-4bbb-8ccc-123456789012.jpg"), "42501");
-      assert.ok(suyo);
+      await falla(subir(cerrado + ".jpg"), "42501");
       for (const malo of ["corto.jpg", id + ".png", "carpeta/" + id + ".jpg", id.toUpperCase() + ".jpg", id + ".jpg.html"]) await falla(subir(malo), "42501");
       await falla(subir(id + ".jpg", "otra-carpeta"), "42501");
       assert.equal((await anon("select * from storage.objects")).length, 0);

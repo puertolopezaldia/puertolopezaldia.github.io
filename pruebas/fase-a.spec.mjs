@@ -116,6 +116,54 @@ test("sin internet y con datos guardados dice la hora de esos datos", async ({ p
   await expect(page.locator("#estado-datos")).toHaveText("sin conexión, datos de ayer a las 07:10");
 });
 
+test("mientras una mitad de los datos viene en camino, no dice que falta", async ({ page, abrir }) => {
+  for (const falla of [false, true]) {
+    let soltar;
+    const espera = new Promise((listo) => { soltar = listo; });
+    await page.route("https://marine-api.open-meteo.com/**", async (ruta) => { await espera; await (falla ? ruta.abort() : ruta.fallback()); });
+    if (falla) await page.evaluate(() => localStorage.clear());
+    const s = await abrir({ sinEsperar: true });
+    s.cortado = falla;
+    await expect(page.locator("#indicador-lluvia")).toContainText("58 mm en 24 h");
+    await expect(page.locator("#estado-datos")).toHaveText("Buscando los datos de hoy…");
+    soltar();
+    await expect(page.locator("#estado-datos")).toHaveText(falla ? "Falta una parte de los datos. Lo demás es de hoy a las 07:10" : "Actualizado hoy a las 07:10");
+    await page.unroute("https://marine-api.open-meteo.com/**");
+  }
+});
+
+test("con mala señal, cada sección dice que está cargando y el 911 ya está a mano", async ({ page, abrir, supabase }) => {
+  const servicios = /open-meteo|overpass|supabase\.co|datos\.json/;
+  for (const falla of [false, true]) {
+    let soltar;
+    const espera = new Promise((listo) => { soltar = listo; });
+    await page.route(servicios, async (ruta) => { await espera; await (falla ? ruta.abort("internetdisconnected") : ruta.fallback()); });
+    if (falla) await page.evaluate(() => localStorage.clear());
+    const s = await abrir({ supabase, sinEsperar: true });
+    s.cortado = falla;
+    for (const zona of ["#reportes-lista", "#mar-fichas", "#clima-fichas", "#farmacia", "#turismo-lista"]) await expect(page.locator(zona)).toHaveText("Cargando…");
+    await expect(page.locator("#telefonos").getByRole("link", { name: "Llamar al 911" })).toHaveAttribute("href", "tel:911");
+    soltar();
+    await expect(page.locator("#estado-datos")).toHaveText(falla ? /^No pudimos cargar/ : /^Actualizado hoy/);
+    await expect(page.getByText("Cargando")).toHaveCount(0);        // en ningún caso se queda pegado
+    await expect(page.locator("#telefonos").getByRole("link", { name: "Llamar al 911" })).toHaveCount(1);
+    await page.unroute(servicios);
+  }
+});
+
+test("el navegador nunca responde con su propia copia vieja como si fuera de ahora", async ({ page, abrir, supabase }) => {
+  await page.addInitScript(() => {
+    const pedir = window.fetch;
+    window.pedidos = [];
+    window.fetch = (direccion, opciones) => { window.pedidos.push([new URL(direccion, location).hostname, opciones && opciones.cache]); return pedir(direccion, opciones); };
+  });
+  await abrir({ supabase });
+  await expect(page.locator("#nota-rios")).toContainText("tramos");
+  const deAfuera = (await page.evaluate(() => window.pedidos)).filter(([sitio]) => sitio !== "localhost");
+  expect(new Set(deAfuera.map(([sitio]) => sitio))).toEqual(new Set(["api.open-meteo.com", "marine-api.open-meteo.com", "overpass-api.de", "prueba.supabase.co"]));
+  expect(deAfuera.filter(([, modo]) => modo !== "no-store")).toEqual([]);
+});
+
 test("si no hay datos dice 'Sin datos', nunca 'Normal'", async ({ page, abrir }) => {
   await abrir({ fallas: ["clima", "mar", "marExtra"] });
   await expect(page.locator("#estado-datos")).toHaveText("No pudimos cargar el mar ni el clima. Revisa tu señal.");
@@ -134,9 +182,11 @@ test("con olas vacías o datos muy viejos tampoco dice 'Normal'", async ({ page,
     const N = window.Niveles, horas = Array.from({ length: 48 }, (_, i) => `2026-12-${i < 24 ? "01" : "02"}T${String(i % 24).padStart(2, "0")}:00`);
     const datos = { current: { time: "2026-12-01T07:00" }, hourly: { time: horas, wave_height: horas.map(() => 1), precipitation: horas.map(() => 0) } };
     return { frescos: N.mar(datos).nivel, viejos: N.mar(datos, null, "2026-12-20T07:00").nivel, lluviaVieja: N.lluvia(datos, null, "2026-12-20T07:00").nivel, sinNada: N.mar(null).nivel,
-      justoEnElBorde: [N.nivel(1.99, 2, 2.5), N.nivel(2, 2, 2.5), N.nivel(2.5, 2, 2.5)], umbralMalo: N.completar({ ola_peligro: "2,5" }).ola_peligro };
+      justoEnElBorde: [N.nivel(1.99, 2, 2.5), N.nivel(2, 2, 2.5), N.nivel(2.5, 2, 2.5)], umbralMalo: N.completar({ ola_peligro: "2,5" }).ola_peligro,
+      // Un 25 en lugar de 2.5, o los dos al revés, no pueden apagar las alertas
+      umbralesRaros: [[2, 25], [2.5, 2], [0, 2], [1.8, 2.4]].map(([ola_precaucion, ola_peligro]) => N.completar({ ola_precaucion, ola_peligro }).ola_peligro) };
   });
-  expect(niveles).toEqual({ frescos: 1, viejos: 0, lluviaVieja: 0, sinNada: 0, justoEnElBorde: [1, 2, 3], umbralMalo: 2.5 });
+  expect(niveles).toEqual({ frescos: 1, viejos: 0, lluviaVieja: 0, sinNada: 0, justoEnElBorde: [1, 2, 3], umbralMalo: 2.5, umbralesRaros: [2.5, 2.5, 2.5, 2.4] });
 });
 
 test("el mar: fichas, consejos y mareas", async ({ page, abrir }) => {
@@ -234,6 +284,25 @@ test("el texto de datos.json nunca se ejecuta como código", async ({ page, abri
   await expect(page.locator("#emergencia h2")).toHaveText(malo);
   await expect(page.locator("#farmacia")).toContainText(malo);
   await expect(page.locator("img[src='x']")).toHaveCount(0);
+});
+
+test("lo que está mal escrito dentro de datos.json se avisa, y nadie es enviado a otro lugar", async ({ page, abrir }) => {
+  const manual = leerJSON("manual.json");
+  manual.cortes = [{ servicio: "agua", fecha: "2026-12-25", desde: "08:00", hasta: "12:00", sectores: "De prueba" }, { servicio: "luz", fecha: "24/12/2026", desde: "08:00", hasta: "12:00", sectores: "De prueba" }];
+  manual.farmacias_turno[0].desde = "2026-24-12";
+  manual.umbrales.ola_peligro = 25;
+  // El segundo albergue tiene la latitud y la longitud cambiadas
+  [manual.emergencia.albergues[1].lat, manual.emergencia.albergues[1].lon] = [-80.8041, -1.5512];
+  Object.assign(manual.emergencia, { activa: true, titulo: "Emergencia de prueba" });
+  await abrir({ manual });
+  await expect(page.locator("#manual-aviso")).toHaveText("En datos.json hay algo mal escrito: corte 2, farmacia 1, albergue 2, umbrales. Por eso puede faltar información.");
+  await expect(page.locator("#cortes")).toContainText("Mañana, de 08:00 a 12:00");
+  const albergues = page.locator("#emergencia-albergues li");
+  await expect(albergues.nth(0).getByRole("link", { name: "Cómo llegar" })).toBeVisible();
+  await expect(albergues.nth(1)).toContainText("Albergue de prueba Dos");
+  await expect(albergues.nth(1).getByRole("link")).toHaveCount(0);
+  await expect(page.locator("#lienzo .letra-a")).toHaveCount(1);
+  await expect(page.locator("#mar-dias .dia").nth(1)).toContainText("Peligro");      // con los umbrales de respaldo
 });
 
 test("si datos.json está mal escrito, avisa y usa los últimos datos buenos", async ({ page, abrir }) => {

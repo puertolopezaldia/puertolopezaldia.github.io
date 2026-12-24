@@ -1,0 +1,170 @@
+# Qué se probó y qué falta
+
+Revisión del 24 de diciembre de 2026.
+
+**En corto:** todos los criterios pasan con datos de prueba. Con servicios reales ya se probaron el clima, el mar, los ríos, el mapa y las alertas en una computadora. **Falta probar con cuentas y celulares de verdad:** Supabase, GitHub, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
+
+| Qué se probó | Pruebas | Resultado |
+|---|---|---|
+| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 250 | Pasan todas |
+| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D y F) | 83 | Pasan todas |
+| Lo mismo en Firefox (fases A, B, D y F) | 84 | Pasan todas |
+| La base de datos: `supabase.sql` en un PostgreSQL de verdad | 34 | Pasan todas |
+| El programa de alertas | 24 | Pasan todas |
+
+**Cómo funcionan.** Ninguna prueba sale a internet: las respuestas de los servicios están simuladas con datos parecidos a los reales, en `pruebas/datos/`. Una prueba falla si aparece un error en la consola o si la página pide algo a un sitio no previsto. El Supabase simulado ejecuta el `supabase.sql` de este proyecto, con todos sus candados: lo que la base no permite, falla igual que en la vida real.
+
+**Qué no cubren los otros motores.** La herramienta de pruebas (Playwright) solo sabe simular la página sin conexión y los avisos en Chromium: por eso las fases C y E no corren en WebKit ni en Firefox. Abrir sin conexión se probó ahí a mano. WebKit no es un iPhone de verdad: la prueba con uno sigue pendiente.
+
+---
+
+## Criterio por criterio
+
+### Fase A: página pública
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Los indicadores muestran nivel y dato correctos | Sí | Con olas de 2,3 m dice «Precaución». Con 58 mm de lluvia dice «Peligro» | Comparar los niveles con lo que ven los pescadores |
+| Los gráficos de olas y lluvia tienen 72 barras y la línea de peligro | Sí | Se cuentan las barras y se mide dónde quedan la línea, los días y la hora actual | Nada: en vivo también salen 72 |
+| Los ríos se dibujan y la nota dice cuántos tramos hay | Sí | Con 5 tramos simulados, y también cuando OpenStreetMap no responde | En vivo salen 27. Revisar con los vecinos si falta alguna quebrada |
+| Sin internet dice «sin conexión, datos de las HH:MM» | Sí | Se guardan datos, se corta la red y se recarga la página | Probar en una zona sin señal |
+| Sin desplazamiento horizontal a 360 px de ancho | Sí | Se mide en la página, el panel y la presentación | Verlo en un celular chico |
+
+### Fase B: reportes, fotos, votos y directorio
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Un reporte con foto de 2400 px se envía y aparece en la lista y en el mapa | Sí | En modo demostración y con Supabase simulado, donde otro celular también lo ve | Enviar uno con la cámara de un Android |
+| La foto comprimida pesa menos de 480 KB | Sí | Se abre el archivo guardado: pesa menos, mide 1280 px como máximo y ya no lleva datos ocultos, como el lugar | Fotos de un celular barato |
+| Una calle `<img src=x onerror=alert(1)>` se ve como texto | Sí | En la lista, el mapa, la emergencia, el panel y `datos.json` | Nada |
+| El voto se cuenta una vez y el segundo botón queda desactivado | Sí | En los dos modos. La base también rechaza un segundo voto que se salte la página | Votar desde dos celulares |
+| El filtro de categoría y el buscador del directorio funcionan | Sí | Busca sin importar tildes ni mayúsculas | Nada |
+
+### Fase C: sin conexión
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Sin conexión, la página recarga desde la copia guardada | Sí | Con `context.setOffline(true)`: abre completa, con mapa y datos | Modo avión en un celular |
+| Un reporte sin red queda en la cola y se envía al volver la señal | Sí | Con foto incluida. También si la señal se corta a mitad del envío o si se cierra la página. La foto llega completa en los tres motores | Modo avión en un celular |
+| La copia de mosaicos del mapa no pasa de 500 | Sí | Se piden 560 y se cuenta en todo momento: quedan 500 y se borran los más viejos | Nada |
+
+### Fase D: panel de moderadores
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Sin sesión muestra el formulario; con un token simulado, el panel | Sí | También con enlaces vencidos y con sesiones que se renuevan solas | Recibir el enlace en un correo real |
+| Resuelto, Falso, Aprobar y Activar emergencia envían el PATCH correcto | Sí | Se revisa lo que se envía, lo que queda en la base y lo que después ve la página pública | Hacerlo en el Supabase real |
+| Quien no es moderador ve las instrucciones | Sí | Y entra cuando le dan permiso | Con un segundo correo real |
+
+### Fase E: alertas
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| `--simular --datos pruebas/datos` imprime solo los niveles que subieron | Sí | Imprime la emergencia y el mar. La lluvia ya estaba en Peligro y no sale | Nada |
+| Con un estado previo igual o más alto no imprime alertas | Sí | Responde «Ningún nivel subió: no hay nada que avisar.» | Nada |
+| `sw.js` muestra la notificación con la carga JSON | Sí | Con un aviso simulado, y con avisos reales en Chrome y Edge de computadora | Un Android y un iPhone |
+
+### Fase F: cierre
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Ejecutarlo en el Supabase real |
+| Capturas de cada sección en celular, escritorio y oscuro | Sí | 51 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
+| README.md y TESTING.md completos | Sí | Se revisaron los enlaces, los archivos que nombran y que los ejemplos estén bien escritos | Que alguien sin experiencia siga la guía y diga dónde se trabó |
+
+---
+
+## `supabase.sql`, parte por parte
+
+Se ejecutó dos veces seguidas, sin errores, en un PostgreSQL 19 con los mismos roles de Supabase. Después se comprobó qué puede hacer cada persona: alguien de la calle, una moderadora, alguien que entró con su correo sin ser moderador y el programa de alertas.
+
+| Parte | Qué se comprobó |
+|---|---|
+| Tablas | Rechazan puntos fuera de la zona, textos muy largos, tipos inventados y fotos con el nombre de otro reporte |
+| Permisos por columna | Nadie de afuera puede cambiar el estado, la fecha ni marcar algo como falso, ni aprobar su propio negocio |
+| Políticas por fila | Las 7 tablas tienen candado. Los celulares suscritos no los puede leer nadie de afuera |
+| Vista `reportes_visibles` | Respeta los candados de quien mira. Oculta un reporte cuando «ya está bien» gana por 3 votos, y los de más de 7 días |
+| Freno contra el abuso | Por minuto y entre todos: 30 reportes, 200 votos, 100 celulares y 10 negocios |
+| Carpeta `fotos` | Pública, 512 000 bytes, solo JPEG. Solo se sube la foto de un reporte ya enviado, y solo los moderadores borran |
+
+El peso y el tipo de las fotos los aplica el propio Supabase: eso falta verlo en un proyecto real.
+
+---
+
+## Otras situaciones que se probaron
+
+- **Cuando no hay datos, dice «Sin datos». Nunca «Normal».** También con datos viejos o incompletos.
+- **Si algo se cae, la página lo dice** y lo demás sigue funcionando: el mapa, los ríos, el mar, el clima, `datos.json`, Supabase y las fotos, uno por uno.
+- **Con mala señal,** cada sección dice «Cargando…» y el botón del 911 se puede tocar desde el primer momento.
+- **Errores de escritura en `datos.json`:** avisa cuál es el dato malo. Un umbral mal escrito no apaga las alertas.
+- **Abuso:** campo trampa, espera de 60 segundos, claves secretas pegadas donde no van y código escrito en los formularios.
+- **Hora:** siempre la de Ecuador, aunque el celular esté en otro país.
+- **Alertas:** borra los celulares que ya no existen, envía en lotes de 50, insiste si el servicio está ocupado y no da por avisado lo que no pudo enviar.
+- **Peso:** la primera carga son 119 KB comprimidos. El límite era 250.
+- **Accesibilidad:** contraste AA de día y de noche, botones de 44 px, etiquetas en todos los campos y títulos en orden.
+
+## Probado con servicios reales
+
+| Servicio | Qué se hizo | Resultado |
+|---|---|---|
+| Open-Meteo, mar y clima | Se abrió la página y se corrió `--simular`, el 24 de diciembre de 2026 | Datos completos y sin errores |
+| Overpass y OpenStreetMap | Se cargaron los ríos y el mapa reales | 27 tramos y el mapa completo |
+| Avisos de Google y de Microsoft | Se activaron las alertas en Chrome y en Edge, en una computadora, y se enviaron con claves de prueba | Llegaron. Al desactivarlas, Chrome salió de la lista en el siguiente envío; Edge tardó cerca de un minuto en informar la baja |
+| Abrir sin conexión en WebKit y en Firefox | Se abrió la página con el mar, el clima, los ríos y el mapa reales, se apagó el servidor de la página y se abrió otra vez | Abre completa y dice de qué hora son los datos |
+| Envío de fotos desde WebKit y Firefox | Se enviaron de verdad a un servidor de esta computadora: directo, después de esperar sin señal y en modo privado | Llegan completas y sin datos ocultos |
+
+El archivo `.github/workflows/alertas.yml` se revisó con un lector de YAML, parte por parte. GitHub todavía no lo ha ejecutado.
+
+---
+
+## Lo que falta probar con datos reales
+
+Hazlo en este orden, a medida que sigues el [README](README.md):
+
+| | Qué | Cómo | Debe pasar |
+|---|---|---|---|
+| 1 | Celular barato, con datos móviles | Abre la página recién publicada (paso 1) | Carga en pocos segundos y se lee bien bajo el sol |
+| 2 | Sin señal | Ábrela una vez, pon el modo avión y ábrela otra vez | Abre con los últimos datos y dice «sin conexión» |
+| 3 | Supabase | Pasos 2 y 3. Envía un reporte con foto desde un celular | Se ve en otro celular, con la foto |
+| 4 | Reporte sin señal | En modo avión, envía un reporte con foto. Después quita el modo avión | Se envía solo y lo avisa |
+| 5 | Votos | Vota por el mismo reporte desde dos celulares | Cada celular vota una sola vez |
+| 6 | Panel | Paso 6. Prueba Resuelto, Falso, Aprobar y la emergencia | El cambio se ve en la página pública |
+| 7 | Correos con Gmail | Paso 6, «Correos para los moderadores» | El enlace le llega a alguien que no está en tu Supabase |
+| 8 | Revisión automática | Paso 4.3 | Sale en verde en **Actions**, y después hay una cada media hora |
+| 9 | Alerta en un Android | Paso 4.3, con la página cerrada y el celular bloqueado | Llega. Al tocarla se abre la página |
+| 10 | Alerta en un iPhone con iOS 16.4 o más nuevo | Igual, con la página en la pantalla de inicio | Llega. Al tocarla se abre la página |
+| 11 | Telegram | Pasos 5 y 4.3 | El mensaje sale en el canal |
+| 12 | Umbrales | Paso 9 | Pescadores, Capitanía y Gestión de Riesgos están de acuerdo |
+
+---
+
+## Fallos encontrados y corregidos
+
+Quedan anotados porque cada uno podía hacer daño sin que nadie lo notara:
+
+- Una fecha mal escrita en `datos.json` escondía un corte, y la página decía «Sin cortes publicados». Ahora avisa cuál es.
+- Un umbral mal escrito (`25` en lugar de `2.5`) apagaba las alertas del mar. Ahora se usan los valores iniciales y se avisa.
+- Con la latitud y la longitud cambiadas, «Cómo llegar» mandaba a la gente a otra parte del mundo. Ahora ese botón no sale y se avisa.
+- Si cambiaba la clave de las alertas, los celulares ya anotados dejaban de recibirlas. Ahora se anotan de nuevo al abrir la página.
+- Un reporte podía nombrar la foto de otro reporte. Ahora la base lo rechaza.
+- En Firefox, la foto de un reporte que esperó sin señal llegaba vacía, y la página decía «Listo». En el motor del iPhone, en modo privado, ese reporte ni siquiera se podía guardar. Ahora la foto se guarda en el celular byte por byte, y no como archivo (Blob), que es lo que fallaba.
+- Sin conexión, Firefox respondía con su propia copia y la página decía «Actualizado hoy» con datos viejos. Ahora se le prohíbe usar esa copia.
+- Si el almacén del celular fallaba, el formulario se quedaba en «Enviando…». Ahora lo dice y no borra lo escrito.
+- Mientras cargaba, la página decía «Falta una parte de los datos» cuando todavía venía en camino.
+- Votar desde la ventana del mapa la cerraba y marcaba un lugar en el formulario.
+- En celulares lentos, al tocar una alerta la página se pasaba de la sección.
+
+## Cómo repetir las pruebas
+
+La preparación está en el [README](README.md#para-quien-sabe-programar). Después, desde la carpeta `pruebas`:
+
+| Comando | Qué prueba |
+|---|---|
+| `npm test` | Todo, con la página en Chromium |
+| `npm run otros` | La página en WebKit y en Firefox |
+| `npm run pagina` | Solo la página, el panel y la presentación, en Chromium |
+| `npm run base` | Solo la base de datos |
+| `npm run alertas` | Solo el programa de alertas |
+| `npm run capturas` | No prueba: vuelve a tomar las capturas |
+
+Para una sola fase: `npx playwright test fase-c`. Corre siempre `npm test` antes de publicar un cambio en el código. Después de editar `datos.json` no hace falta: la página misma avisa si algo quedó mal escrito.

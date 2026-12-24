@@ -108,7 +108,9 @@ window.Ayudas = (function () {
     const reloj = setTimeout(() => control.abort(), espera || 15000);
     let respuesta, texto;
     try {
-      respuesta = await fetch(url, { ...opciones, signal: control.signal });
+      // "no-store": que el navegador no responda con su propia copia. Firefox lo hace cuando no hay
+      // conexión, y la página diría "Actualizado" con datos de hace horas
+      respuesta = await fetch(url, { cache: "no-store", ...opciones, signal: control.signal });
       texto = await respuesta.text();
     } catch {
       throw Object.assign(new Error("Sin conexión"), { sinRed: true });

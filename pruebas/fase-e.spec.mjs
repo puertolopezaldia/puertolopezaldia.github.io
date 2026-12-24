@@ -140,7 +140,7 @@ test("en un iPhone sin instalar, explica cómo ponerla en la pantalla de inicio"
   await page.addInitScript(() => { delete window.PushManager; delete window.Notification; });
   const s = await simular(context, page, conTodo(supabase));
   await page.goto("./");
-  await expect(page.locator("#alertas-ayuda")).toHaveText("En iPhone, primero pon esta página en tu pantalla de inicio: toca Compartir y luego Agregar a pantalla de inicio. Ábrela desde ese ícono y activa aquí las alertas.");
+  await expect(page.locator("#alertas-ayuda")).toHaveText("En iPhone, primero pon esta página en tu pantalla de inicio: toca Compartir y luego Agregar a pantalla de inicio (en los más nuevos dice «Agregar a Inicio»). Deja prendido «Abrir como app web». Después ábrela desde el ícono nuevo y activa aquí las alertas.");
   await expect(boton(page)).toBeHidden();
   await expect(page.locator("#canal-telegram")).toBeVisible();
   revisarConsola(s);

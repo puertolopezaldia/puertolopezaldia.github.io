@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Conoce Puerto López al Día</title>
+  <meta name="description" content="Una página de la comunidad, gratis y sin anuncios: mar, lluvia, calles y servicios de Puerto López en el celular. Conoce cómo funciona y cómo ayudar.">
+  <!-- Esta página no usa programas ni habla con ningún otro sitio: solo es texto -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0b4f6c" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#08384d" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <link rel="preload" href="fuentes/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<a class="saltar" href="#contenido">Ir al contenido</a>
+
+<header class="cabecera presentacion">
+  <div class="ancho">
+    <p class="fecha">Puerto López al Día</p>
+    <h1>Útil todos los días, salvavidas el día que importa</h1>
+    <p class="lema">Una página de la comunidad con el mar, la lluvia, las calles y los servicios de Puerto López. Se abre en el celular, sin instalar nada. Es gratis, no tiene anuncios y no pide tus datos.</p>
+    <a class="boton boton-coral" href="./">Abrir la página</a>
+  </div>
+</header>
+
+<main id="contenido">
+
+  <section class="seccion">
+    <div class="ancho columnas">
+      <h2>Por qué existe</h2>
+      <p class="parrafo">En una emergencia nadie instala una aplicación nueva ni confía en una que no conoce. Por eso esta página sirve todos los días. Si El Niño trae peligro, ya la tienes a mano y ya sabes usarla.</p>
+    </div>
+  </section>
+
+  <div class="momentos">
+    <section class="momento">
+      <h2>Un día cualquiera</h2>
+      <dl class="respuestas">
+        <dt>¿Salgo a pescar?</dt>
+        <dd>Olas, marea y agua del mar, con un consejo para cada día.</dd>
+        <dt>¿Va a llover?</dt>
+        <dd>La lluvia que ya cayó y la que viene en tres días.</dd>
+        <dt>¿Van a cortar la luz o el agua?</dt>
+        <dd>El próximo corte, con su hora y sus sectores.</dd>
+        <dt>¿Qué farmacia está de turno?</dt>
+        <dd>La de hoy, con un botón para llamar.</dd>
+        <dt>¿Quién me ayuda con esto?</dt>
+        <dd>Un directorio de negocios de aquí, con su WhatsApp.</dd>
+      </dl>
+    </section>
+    <section class="momento momento-importa">
+      <h2>El día que importa</h2>
+      <dl class="respuestas">
+        <dt>Te avisa al celular</dt>
+        <dd>Si activas las alertas, te avisa cuando el mar o la lluvia suben a Precaución o Peligro, o si hay una emergencia.</dd>
+        <dt>Muestra por dónde no pasar</dt>
+        <dd>Calles inundadas, con lodo o cerradas, con la foto que tomó un vecino.</dd>
+        <dt>Dice a dónde ir</dt>
+        <dd>Los albergues que confirmen las autoridades, con el botón «Cómo llegar».</dd>
+        <dt>Abre sin señal</dt>
+        <dd>Muestra lo último que guardó. Tu reporte espera y sale solo cuando vuelve la red.</dd>
+        <dt>Llama al 911</dt>
+        <dd>Con un botón grande, a la vista.</dd>
+      </dl>
+    </section>
+  </div>
+
+  <section class="seccion">
+    <div class="ancho">
+      <h2>Qué significa cada nivel</h2>
+      <!-- Son los mismos consejos de CONSEJO_MAR en js/niveles.js: si cambias uno, cambia el otro -->
+      <div class="dias" id="niveles">
+        <article class="dia" data-nivel="1">
+          <h3 class="nivel" data-nivel="1"><span class="punto"></span>Normal</h3>
+          <p>Sin oleaje fuerte previsto. Revisa el aviso del INOCAR antes de salir.</p>
+        </article>
+        <article class="dia" data-nivel="2">
+          <h3 class="nivel" data-nivel="2"><span class="punto"></span>Precaución</h3>
+          <p>Sal solo si es necesario, con chaleco y radio, y avisa a tu familia.</p>
+        </article>
+        <article class="dia" data-nivel="3">
+          <h3 class="nivel" data-nivel="3"><span class="punto"></span>Peligro</h3>
+          <p>Mejor no salgas. Asegura bien tu embarcación.</p>
+        </article>
+      </div>
+      <p class="nota">Estos consejos son para el mar. La lluvia usa los mismos tres niveles. Si falta un dato, la página dice «Sin datos»: nunca supone que todo está bien.</p>
+    </div>
+  </section>
+
+  <section class="seccion seccion-arena">
+    <div class="ancho">
+      <h2>Ponla en tu celular</h2>
+      <div class="columnas">
+        <div>
+          <h3>Si tienes Android</h3>
+          <ol class="instrucciones">
+            <li>Abre la página en Chrome.</li>
+            <li>Toca los tres puntos, arriba a la derecha.</li>
+            <li>Toca «Instalar y crear acceso directo» y luego «Instalar». En otros celulares dice «Agregar a la pantalla principal».</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Si tienes iPhone</h3>
+          <ol class="instrucciones">
+            <li>Abre la página en Safari.</li>
+            <li>Toca Compartir. Si no lo ves, está en el menú de la página.</li>
+            <li>Toca «Agregar a Inicio». En los más viejos dice «Agregar a pantalla de inicio».</li>
+            <li>Deja prendido «Abrir como app web» y toca «Agregar».</li>
+          </ol>
+        </div>
+      </div>
+      <p class="nota">Después ábrela desde el ícono nuevo. Si ves «Recibe las alertas en este celular», toca «Activar alertas». En iPhone las alertas solo funcionan desde ese ícono.</p>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="ancho">
+      <h2>Cómo puedes ayudar</h2>
+      <dl class="respuestas respuestas-lado">
+        <dt>Vecinos</dt>
+        <dd>Si una calle está inundada, repórtala: toma un minuto y no pedimos tu nombre. Si un reporte ya no es cierto, toca «Ya está bien».</dd>
+        <dt>Pescadores</dt>
+        <dd>Cuéntenle al equipo si el nivel coincide con lo que ven en el mar. Con eso se ajustan los límites.</dd>
+        <dt>Negocios</dt>
+        <dd>Inscríbanse gratis en el directorio y muestren la página a sus clientes.</dd>
+        <dt>Radios y asociaciones</dt>
+        <dd>Lean al aire los niveles del día y compartan el enlace en sus grupos.</dd>
+        <dt>Autoridades</dt>
+        <dd>Confirmen los albergues, las rutas de evacuación y los teléfonos. Nada de eso se publica sin su confirmación.</dd>
+      </dl>
+      <!-- CONTACTO: cuando el equipo tenga un correo o un teléfono para esto,
+           cambia el texto de abajo. Usa uno del proyecto, no el personal. -->
+      <p class="aviso aviso-gris contacto" id="contacto">Todavía no hay un correo publicado para escribirle al equipo. Pronto estará aquí.</p>
+    </div>
+  </section>
+
+  <section class="seccion seccion-arena">
+    <div class="ancho columnas">
+      <div>
+        <h2>De dónde salen los datos</h2>
+        <dl class="respuestas">
+          <dt>Mar y clima</dt>
+          <dd>Del pronóstico de Open-Meteo.</dd>
+          <dt>Mapa y ríos</dt>
+          <dd>De OpenStreetMap, un mapa libre hecho por voluntarios.</dd>
+          <dt>Calles</dt>
+          <dd>De los vecinos. Los moderadores quitan los reportes falsos.</dd>
+          <dt>Cortes, farmacias, teléfonos y albergues</dt>
+          <dd>Los escribe una persona del equipo, después de confirmarlos.</dd>
+        </dl>
+      </div>
+      <div>
+        <h2>Tu privacidad</h2>
+        <dl class="respuestas">
+          <dt>Al reportar</dt>
+          <dd>No pedimos nombre, teléfono ni correo. La foto se envía sin los datos ocultos de la cámara, como el lugar y la hora.</dd>
+          <dt>Al recibir alertas</dt>
+          <dd>Se guarda la dirección que usa tu navegador para recibirlas. No es tu número ni dice quién eres.</dd>
+          <dt>Siempre</dt>
+          <dd>Sin anuncios, sin cookies y sin rastreadores.</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion no-reemplaza">
+    <div class="ancho columnas">
+      <h2>Lo que esta página no hace</h2>
+      <div>
+        <p class="parrafo">No reemplaza a las autoridades. Las alertas pueden tardar media hora o más, y un pronóstico puede fallar. Si ves peligro, no esperes un aviso.</p>
+        <a class="boton boton-emergencia" href="tel:911">Llamar al 911</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="pie pie-corto">
+  <div class="ancho">
+    <p class="pie-aviso"><strong>Las alertas de esta página son orientativas.</strong> No reemplazan los avisos oficiales de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.</p>
+    <ul class="pie-enlaces">
+      <li><a href="./">Abrir Puerto López al Día</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>

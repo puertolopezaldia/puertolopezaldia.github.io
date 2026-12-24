@@ -7,7 +7,8 @@
    3. Botones            8. Pastillas              13. Directorio
    4. Cabecera y menú    9. Mapa                   14. Pie de página
    5. Emergencia        10. Formularios            15. Panel de moderadores
-                                                    16. Pantallas grandes
+                                                    16. Presentación (landing.html)
+                                                    17. Pantallas grandes
 
   Los colores de nivel (verde, amarillo y rojo) siempre van con un texto al
   lado: hay personas que no los distinguen.
@@ -266,7 +267,7 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 
 .dias { display: grid; gap: 12px; }
 .dia {
-  display: grid; gap: 4px; padding: 14px 16px;
+  display: grid; align-content: start; gap: 4px; padding: 14px 16px;
   border: 1px solid var(--borde); border-left: 9px solid var(--borde-campo); border-radius: 10px;
   background: var(--tarjeta);
 }
@@ -284,7 +285,7 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 .grafico-lectura { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 30px; margin-top: 10px; font-weight: 650; }
 .grafico-area {
   position: relative; height: 190px; margin-top: 6px;
-  border-bottom: 1.500px solid var(--borde-campo);
+  border-bottom: 1.5px solid var(--borde-campo);
   cursor: crosshair; touch-action: pan-y;
 }
 .barras { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 1px; }
@@ -303,7 +304,7 @@ a { color: var(--enlace); text-underline-offset: 3px; }
 .linea-ahora { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--texto); pointer-events: none; }
 .linea-ahora span { top: 0; left: 5px; }
 .grafico-dias { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 1rem; font-weight: 650; text-align: center; }
-.grafico-dias span { padding-top: 6px; border-left: 1.500px solid var(--borde-campo); }
+.grafico-dias span { padding-top: 6px; border-left: 1.5px solid var(--borde-campo); }
 .grafico-dias span:first-child { border-left: 0; }
 .desplegable { margin-top: 8px; }
 .desplegable > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 650; color: var(--enlace); }
@@ -520,9 +521,10 @@ legend { padding: 0; }
 /* ===== 14. PIE DE PÁGINA ===== */
 .pie { padding-block: 32px 110px; background: var(--azul-menu); color: #f6ead3; --enlace: #fff; --foco: #fff; }
 .pie .ancho { display: grid; gap: 14px; }
+.pie-corto { padding-bottom: 36px; }       /* sin el espacio del botón flotante */
 .pie-aviso { font-size: 1.1875rem; line-height: 1.4; color: #fff; }
 .pie-enlaces { display: flex; flex-wrap: wrap; gap: 0 22px; }
-.pie-enlaces a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+.pie-enlaces a, .pie-proyecto { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
 
 /* ===== 15. PANEL DE MODERADORES (moderar.html) ===== */
 .entrada { display: grid; gap: 14px; max-width: 560px; margin-inline: auto; padding: 48px 16px; }
@@ -586,7 +588,45 @@ legend { padding: 0; }
   .panel-contenido { padding: 30px 34px 60px; }
 }
 
-/* ===== 16. PANTALLAS GRANDES ===== */
+/* ===== 16. PRESENTACIÓN (landing.html) ===== */
+.presentacion { padding-block: 40px 46px; }
+.presentacion h1 { max-width: 15em; margin-top: 8px; }
+.presentacion .lema { max-width: 36em; margin-top: 16px; }
+.presentacion .boton { min-height: 58px; margin-top: 24px; padding-inline: 28px; font-size: 1.1875rem; font-weight: 800; }
+.parrafo { max-width: 36em; font-size: 1.1875rem; }
+.contacto { max-width: 36em; margin-top: 28px; }
+
+/* Pregunta en negrita y respuesta debajo */
+.respuestas { display: grid; margin: 0; }
+.respuestas dt { font-size: 1.1875rem; font-weight: 750; line-height: 1.3; }
+.respuestas dd { margin: 3px 0 18px; }
+.respuestas dd:last-child { margin-bottom: 0; }
+
+/* Dos mitades de borde a borde: un día cualquiera y el día que importa */
+.momento { padding: 36px 16px 40px; background: var(--arena); }
+.momento h2 { margin-bottom: 20px; }
+.momento-importa { background: var(--azul); color: #fff; }
+.momento-importa h2 { color: #fff; }
+
+.columnas { display: grid; gap: 34px; }
+.columnas > h2 { margin-bottom: -16px; }
+.seccion .columnas h3 { margin-top: 0; }
+.dia h3.nivel { margin: 0; font-weight: 800; }
+.no-reemplaza .boton { min-height: 58px; margin-top: 20px; padding-inline: 28px; font-size: 1.1875rem; font-weight: 800; }
+
+@media (min-width: 760px) {
+  .presentacion { padding-block: 64px 70px; }
+  .momentos { display: grid; grid-template-columns: 1fr 1fr; }
+  /* El texto de cada mitad queda alineado con el resto de la página */
+  .momento { padding: 56px 40px 60px max(28px, 100% - 532px); }
+  .momento-importa { padding-inline: 48px max(28px, 100% - 532px); }
+  .columnas { grid-template-columns: 1fr 1fr; gap: 56px; }
+  .columnas > h2 { margin-bottom: 0; }
+  .respuestas-lado { grid-template-columns: 14em 1fr; }
+  .respuestas-lado dt, .respuestas-lado dd { margin: 0; padding-block: 14px; border-top: 1px solid var(--borde); }
+}
+
+/* ===== 17. PANTALLAS GRANDES ===== */
 @media (min-width: 760px) {
   .ancho { padding-inline: 28px; }
   .menu ul { padding-inline: 17px; }
