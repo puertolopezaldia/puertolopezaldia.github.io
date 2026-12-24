@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Puerto López al Día: mar, clima, calles y servicios</title>
+  <meta name="description" content="Mar para los pescadores, lluvia, calles inundadas, cortes de luz y farmacia de turno en Puerto López, Manabí.">
+
+  <!--
+    Lista de sitios con los que esta página puede hablar. Es una protección:
+    si alguien lograra colar código ajeno, el navegador lo bloquea.
+    Si agregas un servicio nuevo, añade aquí su dirección o no funcionará.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com/leaflet@1.9.4/; style-src 'self' https://unpkg.com/leaflet@1.9.4/; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.supabase.co; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://overpass-api.de https://*.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+
+  <meta name="theme-color" content="#0b4f6c" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#08384d" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <link rel="preload" href="fuentes/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="stylesheet" href="css/estilos.css">
+
+  <!-- El mapa (Leaflet) lo carga js/app.js al final, para que los niveles aparezcan primero. -->
+  <script src="js/config.js" defer></script>
+  <script src="js/niveles.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+
+<!-- Dibujos de los íconos. Se usan con <svg class="icono"><use href="#i-nombre"></use></svg> -->
+<svg class="dibujos" aria-hidden="true" focusable="false">
+  <symbol id="i-ola" viewBox="0 0 24 24"><path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 16c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></symbol>
+  <symbol id="i-lluvia" viewBox="0 0 24 24"><path d="M7 14.5a4.3 4.3 0 0 1 .5-8.5A6 6 0 0 1 19 7.6a3.5 3.5 0 0 1-1 6.9M8.5 17l-1.2 3.5M13 17l-1.2 3.5M17.5 17l-1.2 3.5"/></symbol>
+  <symbol id="i-luz" viewBox="0 0 24 24"><path d="M13 2 4.5 13.500H11L10 22l8.5-11.500H12z"/></symbol>
+  <symbol id="i-agua" viewBox="0 0 24 24"><path d="M12 3s6.5 7 6.5 11.500a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/></symbol>
+  <symbol id="i-farmacia" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+  <symbol id="i-telefono" viewBox="0 0 24 24"><path d="M5 3h4l1.8 4.800L8.3 9.500a12 12 0 0 0 6.2 6.200l1.7-2.500L21 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.500L3 21l4.6-1.200A9 9 0 1 0 12 3zM8.8 8.200c-.6 3.4 3.6 7.6 7 7l.4-1.8-2-1-1 .9a5 5 0 0 1-2.6-2.600l.9-1-1-2z"/></symbol>
+  <symbol id="i-lugar" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.500a7 7 0 0 0-14 0C5 14.8 12 22 12 22zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
+  <symbol id="i-ruta" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4.500M12 17v.5"/></symbol>
+</svg>
+
+<a class="saltar" href="#contenido">Ir al contenido</a>
+
+<nav class="menu" aria-label="Secciones">
+  <ul>
+    <li id="menu-emergencia" hidden><a class="menu-emergencia" href="#emergencia">Emergencia</a></li>
+    <li><a href="#mapa">Mapa</a></li>
+    <li><a href="#mar">Mar</a></li>
+    <li><a href="#clima">Clima</a></li>
+    <li><a href="#servicios">Servicios</a></li>
+    <li><a href="#turismo">Para visitar</a></li>
+  </ul>
+</nav>
+
+<header class="cabecera">
+  <div class="ancho cabecera-reja">
+    <div>
+      <p class="fecha" id="fecha-hoy"></p>
+      <h1>Puerto López al Día</h1>
+      <p class="lema">Útil todos los días, salvavidas el día que importa.</p>
+      <p class="estado-datos" id="estado-datos" role="status">Buscando los datos de hoy…</p>
+      <noscript><p class="aviso aviso-rojo">Esta página necesita JavaScript para mostrar los datos. En una emergencia llama al <a href="tel:911">911</a>.</p></noscript>
+    </div>
+    <div>
+      <div class="indicadores">
+        <a class="indicador" id="indicador-mar" href="#mar" data-nivel="0">
+          <span class="indicador-etiqueta">En el mar</span>
+          <span class="indicador-nivel"><span class="punto"></span><span class="indicador-texto">…</span></span>
+          <span class="indicador-dato">Cargando</span>
+        </a>
+        <a class="indicador" id="indicador-lluvia" href="#clima" data-nivel="0">
+          <span class="indicador-etiqueta">Lluvia en tierra</span>
+          <span class="indicador-nivel"><span class="punto"></span><span class="indicador-texto">…</span></span>
+          <span class="indicador-dato">Cargando</span>
+        </a>
+      </div>
+      <a class="boton boton-whatsapp" id="compartir" href="https://wa.me/" target="_blank" rel="noopener">
+        <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"></use></svg>Compartir por WhatsApp
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- Solo se ve cuando el modo emergencia está activo -->
+<section class="emergencia" id="emergencia" aria-labelledby="emergencia-titulo" hidden>
+  <div class="ancho">
+    <p class="emergencia-etiqueta"><svg class="icono" aria-hidden="true"><use href="#i-alerta"></use></svg>Emergencia</p>
+    <h2 id="emergencia-titulo"></h2>
+    <p class="emergencia-mensaje" id="emergencia-mensaje"></p>
+    <a class="boton boton-911" href="tel:911"><svg class="icono" aria-hidden="true"><use href="#i-telefono"></use></svg>Llamar al 911</a>
+    <div class="emergencia-reja">
+      <div>
+        <h3>Albergues</h3>
+        <ul class="emergencia-lista" id="emergencia-albergues"></ul>
+      </div>
+      <div>
+        <h3>Calles sin paso</h3>
+        <ul class="emergencia-lista" id="emergencia-calles"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main id="contenido">
+
+  <section class="seccion" id="mapa">
+    <div class="ancho">
+      <h2>Mapa de ríos y calles</h2>
+      <div class="pastillas" role="group" aria-label="Qué ver en el mapa">
+        <button type="button" class="pastilla" data-capa="rios" aria-pressed="true">Ríos</button>
+        <button type="button" class="pastilla" data-capa="albergues" aria-pressed="true">Albergues</button>
+      </div>
+      <div class="mapa" id="lienzo"><p class="mapa-aviso">Cargando el mapa…</p></div>
+      <ul class="leyenda" aria-label="Qué significa cada color">
+        <li><span class="raya raya-rio"></span>Río o quebrada</li>
+        <li><span class="letra-a">A</span>Albergue</li>
+      </ul>
+      <p class="nota" id="nota-rios" role="status">Cargando los ríos…</p>
+      <p class="nota">¿Falta una quebrada? Agrégala en <a href="https://www.openstreetmap.org/#map=13/-1.5597/-80.8114" target="_blank" rel="noopener">openstreetmap.org</a>.</p>
+    </div>
+  </section>
+
+  <section class="seccion seccion-arena" id="mar">
+    <div class="ancho">
+      <h2>El mar</h2>
+      <p class="aviso aviso-gris" id="mar-aviso" hidden></p>
+      <div class="fichas" id="mar-fichas"></div>
+      <figure class="grafico" id="grafico-olas" hidden></figure>
+      <h3>Para salir a pescar</h3>
+      <div class="dias" id="mar-dias"></div>
+      <p class="fuente" id="mar-fuente">Pronóstico para el mar frente al puerto. Datos de <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Las horas de la marea son aproximadas.</p>
+    </div>
+  </section>
+
+  <section class="seccion" id="clima">
+    <div class="ancho">
+      <h2>El clima</h2>
+      <p class="aviso aviso-gris" id="clima-aviso" hidden></p>
+      <div class="fichas" id="clima-fichas"></div>
+      <p class="aviso aviso-amarillo" id="suelo-cargado" hidden>Suelo cargado de agua: ojo con quebradas.</p>
+      <figure class="grafico" id="grafico-lluvia" hidden></figure>
+      <h3>Los próximos días</h3>
+      <div class="dias" id="clima-dias"></div>
+      <p class="fuente">Pronóstico para Puerto López. Datos de <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+    </div>
+  </section>
+
+  <section class="seccion seccion-arena" id="servicios">
+    <div class="ancho">
+      <h2>Servicios de hoy</h2>
+      <p class="aviso aviso-gris" id="manual-aviso" hidden></p>
+      <div class="farmacia" id="farmacia"></div>
+      <div class="cortes" id="cortes"></div>
+      <p class="nota" id="fuentes-cortes"></p>
+      <h3>Teléfonos</h3>
+      <ul class="telefonos" id="telefonos"></ul>
+    </div>
+  </section>
+
+  <section class="seccion" id="turismo">
+    <div class="ancho">
+      <h2>Para visitar</h2>
+      <div class="turismo" id="turismo-lista"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="pie">
+  <div class="ancho">
+    <p class="pie-aviso"><strong>Las alertas de esta página son orientativas.</strong> No reemplazan los avisos oficiales de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.</p>
+    <ul class="pie-enlaces">
+      <li><a href="https://www.inamhi.gob.ec" target="_blank" rel="noopener">INAMHI: lluvias</a></li>
+      <li><a href="https://www.inocar.mil.ec" target="_blank" rel="noopener">INOCAR: mar y mareas</a></li>
+      <li><a href="https://www.gestionderiesgos.gob.ec" target="_blank" rel="noopener">Gestión de Riesgos</a></li>
+      <li><a href="https://www.ecu911.gob.ec" target="_blank" rel="noopener">ECU 911</a></li>
+    </ul>
+    <p>Página comunitaria, gratuita y sin anuncios. Para reportar no pedimos tu nombre ni tu teléfono. No usamos rastreadores. <span id="manual-fecha"></span></p>
+    <p>Mar y clima: Open-Meteo. Temperatura normal del mar: NOAA. Mapa y ríos: colaboradores de OpenStreetMap.</p>
+  </div>
+</footer>
+
+</body>
+</html>

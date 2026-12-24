@@ -1,0 +1,17 @@
+{
+  "name": "Puerto López al Día",
+  "short_name": "Puerto López",
+  "description": "Mar, clima, calles y servicios de Puerto López, Manabí. Útil todos los días, salvavidas el día que importa.",
+  "lang": "es-EC",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6ead3",
+  "theme_color": "#0b4f6c",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

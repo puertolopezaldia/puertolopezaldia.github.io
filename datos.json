@@ -1,0 +1,42 @@
+{
+  "actualizado": "2026-12-23",
+  "umbrales": {
+    "lluvia24h_precaucion": 20,
+    "lluvia24h_peligro": 50,
+    "ola_precaucion": 2.0,
+    "ola_peligro": 2.5
+  },
+  "emergencia": {
+    "activa": false,
+    "titulo": "",
+    "mensaje": "",
+    "albergues": []
+  },
+  "cortes": [],
+  "fuentes_cortes": [
+    { "nombre": "CNEL EP (luz)", "url": "https://www.cnelep.gob.ec" }
+  ],
+  "farmacias_turno": [],
+  "telefonos": [
+    { "nombre": "ECU 911: emergencias", "numero": "911" }
+  ],
+  "directorio": [],
+  "turismo": [
+    {
+      "titulo": "Ballenas jorobadas",
+      "texto": "Se ven más o menos de junio a septiembre. Sal solo con operadores autorizados y usa siempre el chaleco."
+    },
+    {
+      "titulo": "Isla de la Plata",
+      "texto": "Es parte del Parque Nacional Machalilla y se llega en lancha. Pregunta horarios y requisitos antes de ir."
+    },
+    {
+      "titulo": "Playa Los Frailes",
+      "texto": "También está dentro del Parque Nacional Machalilla. Confirma con el parque la hora de entrada y de salida."
+    },
+    {
+      "titulo": "Antes de salir al mar",
+      "texto": "Mira aquí el nivel del mar, pregunta en la Capitanía de Puerto y avisa a alguien a qué hora vuelves."
+    }
+  ]
+}

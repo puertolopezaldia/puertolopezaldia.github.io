@@ -1,0 +1,122 @@
+{
+ "version": 0.6,
+ "generator": "Datos de prueba",
+ "elements": [
+  {
+   "type": "way",
+   "id": 1,
+   "geometry": [
+    {
+     "lat": -1.548,
+     "lon": -80.77
+    },
+    {
+     "lat": -1.551,
+     "lon": -80.785
+    },
+    {
+     "lat": -1.554,
+     "lon": -80.798
+    },
+    {
+     "lat": -1.556,
+     "lon": -80.81
+    },
+    {
+     "lat": -1.558,
+     "lon": -80.8145
+    }
+   ],
+   "tags": {
+    "waterway": "river",
+    "name": "Río de prueba"
+   }
+  },
+  {
+   "type": "way",
+   "id": 2,
+   "geometry": [
+    {
+     "lat": -1.575,
+     "lon": -80.785
+    },
+    {
+     "lat": -1.572,
+     "lon": -80.797
+    },
+    {
+     "lat": -1.568,
+     "lon": -80.806
+    },
+    {
+     "lat": -1.5655,
+     "lon": -80.812
+    }
+   ],
+   "tags": {
+    "waterway": "stream",
+    "name": "Quebrada de prueba"
+   }
+  },
+  {
+   "type": "way",
+   "id": 3,
+   "geometry": [
+    {
+     "lat": -1.54,
+     "lon": -80.79
+    },
+    {
+     "lat": -1.545,
+     "lon": -80.795
+    },
+    {
+     "lat": -1.5505,
+     "lon": -80.796
+    }
+   ],
+   "tags": {
+    "waterway": "stream"
+   }
+  },
+  {
+   "type": "way",
+   "id": 4,
+   "geometry": [
+    {
+     "lat": -1.562,
+     "lon": -80.8
+    },
+    {
+     "lat": -1.5615,
+     "lon": -80.807
+    },
+    {
+     "lat": -1.56,
+     "lon": -80.812
+    }
+   ],
+   "tags": {
+    "waterway": "canal",
+    "name": "Canal de prueba"
+   }
+  },
+  {
+   "type": "way",
+   "id": 5,
+   "geometry": [
+    {
+     "lat": -1.566,
+     "lon": -80.803
+    },
+    {
+     "lat": -1.564,
+     "lon": -80.808
+    }
+   ],
+   "tags": {
+    "waterway": "drain"
+   }
+  }
+ ]
+}

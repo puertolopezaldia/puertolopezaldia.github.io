@@ -1,0 +1,141 @@
+// Ayudas para las pruebas: internet simulado y revisiones que se repiten.
+// Ninguna prueba sale a internet: si la página pide algo no previsto, la prueba falla.
+import { test as base, expect } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+export const RAIZ = path.resolve(AQUI, "..");
+export const leer = (nombre) => fs.readFileSync(path.join(AQUI, "datos", nombre), "utf8");
+export const leerJSON = (nombre) => JSON.parse(leer(nombre));
+
+// El día de las pruebas: jueves 24 de diciembre de 2026, 07:10 en Ecuador
+export const AHORA = "2026-12-24T07:10:00-05:00";
+
+// Un cuadrito gris de 1×1 en lugar de los mosaicos del mapa
+const MOSAICO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mM8c+bMfwAGgAL+nM0kQwAAAABJRU5ErkJggg==", "base64");
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+export const responder = (ruta, datos, codigo = 200) => ruta.fulfill({
+  status: codigo, headers: { ...CORS, "content-type": "application/json" },
+  body: typeof datos === "string" ? datos : JSON.stringify(datos)
+});
+
+/*
+  Prepara internet simulado para una página o un contexto.
+  opciones:
+    fallas   lista de servicios caídos: "clima", "mar", "marExtra", "rios", "leaflet" (se puede cambiar durante la prueba)
+    manual   objeto que reemplaza a datos.json
+    config   valores que se cambian en js/config.js
+    hora     otra hora para el reloj
+*/
+export async function simular(destino, pagina, opciones = {}) {
+  const s = { fallas: new Set(opciones.fallas || []), errores: [], desconocidas: [], pedidos: [], permitirErrores: [], ...opciones, manual: opciones.manual || leerJSON("manual.json") };
+  s.fallas = new Set(opciones.fallas || []);
+
+  const servicio = (nombre, contenido) => async (ruta) => {
+    s.pedidos.push(nombre);
+    if (s.fallas.has(nombre)) return ruta.abort("internetdisconnected");
+    if (s.fallas.has(nombre + ":500")) return responder(ruta, { error: true }, 500);
+    return responder(ruta, typeof contenido === "function" ? contenido(ruta.request()) : contenido);
+  };
+  // Lo que no esté en esta lista se anota y se bloquea
+  await destino.route((url) => url.hostname !== "localhost", (ruta) => { s.desconocidas.push(ruta.request().url()); return ruta.abort(); });
+  await destino.route("https://unpkg.com/leaflet@1.9.4/dist/*", (ruta) => {
+    if (s.fallas.has("leaflet")) return ruta.abort("internetdisconnected");
+    const archivo = path.basename(new URL(ruta.request().url()).pathname);
+    return ruta.fulfill({ status: 200, path: path.join(AQUI, "node_modules/leaflet/dist", archivo), headers: { ...CORS, "content-type": archivo.endsWith(".css") ? "text/css" : "text/javascript" } });
+  });
+  await destino.route("https://tile.openstreetmap.org/**", (ruta) => {
+    s.pedidos.push("mosaico");
+    return s.fallas.has("mosaicos") ? ruta.abort("internetdisconnected")
+      : ruta.fulfill({ status: 200, body: MOSAICO, headers: { ...CORS, "content-type": "image/png", "cache-control": "max-age=604800" } });
+  });
+  await destino.route("https://api.open-meteo.com/**", servicio("clima", () => s.clima || leer("clima.json")));
+  await destino.route("https://marine-api.open-meteo.com/**", (ruta) => (ruta.request().url().includes("wave_height")
+    ? servicio("mar", () => s.mar || leer("mar.json")) : servicio("marExtra", leer("mar_opcional.json")))(ruta));
+  await destino.route("https://overpass-api.de/**", servicio("rios", leer("rios.json")));
+  await destino.route("**/PuertoLopez/datos.json", (ruta) => (s.fallas.has("manual") ? ruta.abort("internetdisconnected") : responder(ruta, s.manual)));
+  if (opciones.config) {
+    const original = fs.readFileSync(path.join(RAIZ, "js/config.js"), "utf8");
+    await destino.route("**/js/config.js", (ruta) => ruta.fulfill({
+      status: 200, headers: { "content-type": "text/javascript; charset=utf-8" },
+      body: original + "\nObject.assign(window.CONFIG, " + JSON.stringify(opciones.config) + ");"
+    }));
+  }
+
+  vigilar(pagina, s);
+  await pagina.clock.setFixedTime(new Date(opciones.hora || AHORA));
+  return s;
+}
+
+// Anota cualquier error que aparezca en la consola
+export function vigilar(pagina, s) {
+  pagina.on("console", (m) => { if (m.type() === "error") s.errores.push(m.text()); });
+  pagina.on("pageerror", (e) => s.errores.push("Error en el código: " + e.message));
+}
+
+// La consola debe quedar limpia. Cuando la prueba corta internet a propósito,
+// el navegador anota "Failed to load resource": eso es lo único que se acepta.
+export function revisarConsola(s) {
+  const graves = s.errores.filter((t) => !(s.cortado && /Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(t)));
+  expect(graves, "errores en la consola").toEqual([]);
+  expect(s.desconocidas, "pedidos a sitios no previstos").toEqual([]);
+}
+
+export const test = base.extend({
+  // Uso: const s = await abrir({ fallas: ["clima"] });
+  abrir: async ({ page }, usar) => {
+    let s = null;
+    await usar(async (opciones = {}) => {
+      s = await simular(page, page, opciones);
+      s.cortado = !!(opciones.fallas && opciones.fallas.length);
+      await page.goto(opciones.ruta || "./");
+      if (!opciones.sinEsperar) await expect(page.locator("#estado-datos")).toHaveText(/Actualizado hoy|sin conexión|No pudimos|no se pudo|Falta una parte/);
+      return s;
+    });
+    if (s) revisarConsola(s);
+  }
+});
+export { expect };
+
+/*
+  Revisa el contraste de todos los textos visibles (norma AA).
+  Devuelve la lista de los que no cumplen, para que el error diga cuáles son.
+*/
+export function textosConPocoContraste(page, zona = "body") {
+  return page.evaluate((sel) => {
+    const lienzo = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const leerColor = (c) => { lienzo.clearRect(0, 0, 1, 1); lienzo.fillStyle = "#000"; lienzo.fillStyle = c; lienzo.fillRect(0, 0, 1, 1); const d = lienzo.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+    const mezclar = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+    const luz = (c) => { const v = c.slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const fondoDe = (el) => { const capas = []; for (let e = el; e; e = e.parentElement) { const c = leerColor(getComputedStyle(e).backgroundColor); if (c[3] > 0) capas.push(c); if (c[3] === 1) break; } return capas.reverse().reduce((abajo, arriba) => mezclar(arriba, abajo), [255, 255, 255, 1]); };
+    const malos = [];
+    const caminar = document.createTreeWalker(document.querySelector(sel), NodeFilter.SHOW_TEXT);
+    while (caminar.nextNode()) {
+      const nodo = caminar.currentNode, el = nodo.parentElement;
+      if (!nodo.textContent.trim() || !el || el.closest("noscript, script, style, .solo-lector, .saltar, .leaflet-control-attribution")) continue;
+      const estilo = getComputedStyle(el), marco = el.getBoundingClientRect();
+      if (!marco.width || !marco.height || estilo.visibility === "hidden" || (el.closest("button:disabled"))) continue;
+      const fondo = fondoDe(el), texto = mezclar(leerColor(estilo.color), fondo);
+      const [a, b] = [luz(fondo), luz(texto)].sort((x, y) => y - x), razon = (a + 0.05) / (b + 0.05);
+      const px = parseFloat(estilo.fontSize), grande = px >= 24 || (px >= 18.66 && Number(estilo.fontWeight) >= 700);
+      if (razon < (grande ? 3 : 4.5)) malos.push(razon.toFixed(2) + ' "' + nodo.textContent.trim().slice(0, 40) + '"');
+    }
+    return malos;
+  }, zona);
+}
+
+// Botones y enlaces importantes de menos de 44 px, y campos con letra menor a 16 px
+export function controlesChicos(page) {
+  return page.evaluate(() => {
+    const visibles = (sel) => [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden"; });
+    const nombre = (e) => (e.textContent.trim() || e.getAttribute("aria-label") || e.id || e.className).slice(0, 40);
+    const chicos = visibles("button, .boton, .pastilla, .opcion, .menu a, .indicador, summary, select, input:not([type=radio]):not([type=file]), textarea, .leaflet-bar a")
+      .filter((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 43.5; })
+      .map((e) => nombre(e) + " " + Math.round(e.getBoundingClientRect().width) + "×" + Math.round(e.getBoundingClientRect().height));
+    const letraChica = visibles("input:not([type=radio]):not([type=file]), select, textarea").filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => "letra chica: " + nombre(e));
+    const sinEtiqueta = visibles("input, select, textarea").filter((e) => !e.labels?.length && !e.getAttribute("aria-label")).map((e) => "sin etiqueta: " + (e.id || e.name));
+    return [...chicos, ...letraChica, ...sinEtiqueta];
+  });
+}

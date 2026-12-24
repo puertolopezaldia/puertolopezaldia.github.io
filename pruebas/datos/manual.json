@@ -1,0 +1,29 @@
+{
+  "actualizado": "2026-12-23",
+  "umbrales": { "lluvia24h_precaucion": 20, "lluvia24h_peligro": 50, "ola_precaucion": 2.0, "ola_peligro": 2.5 },
+  "emergencia": {
+    "activa": false, "titulo": "", "mensaje": "",
+    "albergues": [
+      { "nombre": "Albergue de prueba Uno", "direccion": "Calle de prueba 1", "lat": -1.5571, "lon": -80.8092, "capacidad": 120 },
+      { "nombre": "Albergue de prueba Dos", "direccion": "Calle de prueba 2", "lat": -1.5512, "lon": -80.8041, "capacidad": 60 }
+    ]
+  },
+  "cortes": [
+    { "servicio": "luz", "fecha": "2026-12-23", "desde": "08:00", "hasta": "12:00", "sectores": "Sector de prueba ya terminado" },
+    { "servicio": "luz", "fecha": "2026-12-26", "desde": "09:00", "hasta": "11:00", "sectores": "Sector de prueba lejano" },
+    { "servicio": "luz", "fecha": "2026-12-24", "desde": "8:00", "hasta": "12:00", "sectores": "Sector de prueba Centro" },
+    { "servicio": "agua", "fecha": "2026-12-23", "desde": "22:00", "hasta": "09:00", "sectores": "Sector de prueba Norte" }
+  ],
+  "fuentes_cortes": [ { "nombre": "CNEL EP (luz)", "url": "https://www.cnelep.gob.ec" }, { "nombre": "Enlace malo de prueba", "url": "javascript:alert(1)" } ],
+  "farmacias_turno": [
+    { "nombre": "Farmacia de prueba vieja", "direccion": "Calle de prueba 9", "telefono": "0900000009", "horario": "24 horas", "desde": "2026-12-14", "hasta": "2026-12-20" },
+    { "nombre": "Farmacia de prueba", "direccion": "Calle de prueba 3", "telefono": "0900000001", "horario": "24 horas", "desde": "2026-12-21", "hasta": "2026-12-27" }
+  ],
+  "telefonos": [ { "nombre": "ECU 911: emergencias", "numero": "911" } ],
+  "directorio": [
+    { "nombre": "Mototaxi de prueba", "categoria": "Mototaxi", "telefono": "0900000002", "detalle": "Servicio de prueba, día y noche" },
+    { "nombre": "Mariscos de prueba", "categoria": "Pescado y mariscos", "telefono": "0900000003", "detalle": "Pescado fresco de prueba" },
+    { "nombre": "Gasfitería de prueba", "categoria": "Gasfitero", "telefono": "052000000", "detalle": "Reparación de cañerías de prueba" }
+  ],
+  "turismo": [ { "titulo": "Lugar de prueba", "texto": "Texto de prueba." } ]
+}

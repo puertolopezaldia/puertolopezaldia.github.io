@@ -1,0 +1,17 @@
+{
+  "name": "puerto-lopez-al-dia-pruebas",
+  "private": true,
+  "description": "Pruebas automáticas. No se publican ni las usa la página: solo sirven para revisar que todo funcione.",
+  "scripts": {
+    "test": "playwright test && node --test base.test.mjs alertas.test.mjs",
+    "pagina": "playwright test",
+    "base": "node --test base.test.mjs",
+    "alertas": "node --test alertas.test.mjs",
+    "capturas": "node capturas.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@playwright/test": "1.66.1",
+    "leaflet": "1.9.4"
+  }
+}
