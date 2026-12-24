@@ -1,8 +1,9 @@
 /*
-  PUERTO LÓPEZ AL DÍA: SIN CONEXIÓN
+  PUERTO LÓPEZ AL DÍA: SIN CONEXIÓN Y ALERTAS
 
   Este programa corre aparte de la página, dentro del navegador del celular.
-  Guarda una copia para que la página abra aunque no haya señal.
+  Guarda una copia para que la página abra aunque no haya señal, y muestra
+  las alertas aunque la página esté cerrada.
 
   Cómo funciona:
    - La página, los estilos, los programas, datos.json y Leaflet: primero la red.
@@ -131,5 +132,39 @@ self.addEventListener("message", (evento) => {
       const respuesta = await fetch(direccion, { mode: "cors", credentials: "same-origin" }).catch(() => null);
       if (respuesta) await guardarMosaico(cache, direccion, respuesta);
     }
+  })());
+});
+
+/* ========== ALERTAS ========== */
+
+// Llega una alerta de scripts/alertas.mjs: { titulo, cuerpo, url, tag }
+self.addEventListener("push", (evento) => {
+  let recibida = null;
+  try { recibida = evento.data.json(); } catch { /* llegó vacía o dañada: se avisa igual */ }
+  const alerta = { titulo: "Puerto López al Día", cuerpo: "Hay una alerta. Toca para verla.", url: "./", tag: "alerta", ...recibida };
+  evento.waitUntil(self.registration.showNotification(alerta.titulo, {
+    body: alerta.cuerpo,
+    tag: alerta.tag,                 // la nueva reemplaza a la anterior del mismo tema...
+    renotify: true,                  // ...y vuelve a sonar
+    icon: "icono-192.png",
+    badge: "insignia-96.png",        // el dibujo pequeño que Android pone arriba
+    vibrate: [300, 150, 300],
+    lang: "es-EC",
+    data: alerta
+  }));
+});
+
+// Al tocarla se abre la página en su sección. Si ya estaba abierta, se usa esa misma.
+self.addEventListener("notificationclick", (evento) => {
+  evento.notification.close();
+  const alerta = evento.notification.data || {};
+  let destino = new URL(alerta.url || "./", PORTADA).href;
+  if (!destino.startsWith(PORTADA)) destino = PORTADA;            // nunca se abre otro sitio
+  evento.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const abierta = ventanas.find((v) => v.url.replace(/[?#].*$/, "").replace(/index\.html$/, "") === PORTADA);
+    const ventana = abierta ? await abierta.focus() : await self.clients.openWindow(destino);
+    // La página recibe el texto de la alerta, por si no hay señal para traer los detalles
+    if (ventana) ventana.postMessage({ alerta });
   })());
 });

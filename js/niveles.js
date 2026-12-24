@@ -23,6 +23,14 @@ globalThis.Niveles = (function () {
 
   const NOMBRE = { 1: "Normal", 2: "Precaución", 3: "Peligro" };
 
+  // Un consejo para los pescadores en cada nivel. Sale en la página y en las alertas.
+  const CONSEJO_MAR = {
+    1: "Sin oleaje fuerte previsto. Revisa el aviso del INOCAR antes de salir.",
+    2: "Sal solo si es necesario, con chaleco y radio, y avisa a tu familia.",
+    3: "Mejor no salgas. Asegura bien tu embarcación.",
+    0: "No hay datos de este día. Consulta el aviso del INOCAR."
+  };
+
   // Con menos horas que estas no alcanza para decir que un día está "Normal".
   const MINIMO_DE_HORAS = 12;
 
@@ -123,7 +131,7 @@ globalThis.Niveles = (function () {
 
   return {
     UMBRALES, NOMBRE, nivel, indiceAhora, urlClima, urlMar, lluvia, mar,
-    // Ayudas que también usa la página para los gráficos
-    completar, lluvia24h, redondearOla, redondearLluvia
+    // Además de la regla, lo que usan los gráficos y las alertas
+    CONSEJO_MAR, completar, lluvia24h, redondearOla, redondearLluvia
   };
 })();

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Crear las claves de las alertas</title>
+  <!-- Las claves se crean en tu aparato. La línea de abajo le prohíbe a esta página enviar o traer nada de internet. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <style>
+    :root { color-scheme: light dark; }
+    body { max-width: 640px; margin: 0 auto; padding: 28px 16px 60px; font: 17px/1.5 system-ui, sans-serif; }
+    h1 { font-size: 2rem; line-height: 1.15; }
+    h2 { margin: 30px 0 4px; font-size: 1.25rem; }
+    button { min-height: 48px; padding: 10px 20px; border: 0; border-radius: 10px; background: #0b4f6c; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #ff6b4a; outline-offset: 3px; }
+    output { display: block; margin: 8px 0 12px; padding: 14px; border: 1px solid #8a7a55; border-radius: 10px; font: 15px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+  </style>
+</head>
+<body>
+  <h1>Crear las claves de las alertas</h1>
+  <p>Son dos claves que trabajan en pareja. Se crean una sola vez, aquí en tu aparato: no se envían ni se guardan en ningún lado.</p>
+  <p><button type="button" id="crear">Crear las dos claves</button></p>
+  <p id="estado" role="status"></p>
+
+  <div id="claves" hidden>
+    <h2>1. Clave pública</h2>
+    <p>Va en el archivo js/config.js, entre las comillas de <b>VAPID_PUBLICA</b>.</p>
+    <output id="publica"></output>
+    <button type="button" data-copiar="publica">Copiar la pública</button>
+
+    <h2>2. Clave privada</h2>
+    <p>Va en GitHub, en <b>Settings &gt; Secrets and variables &gt; Actions</b>, como un secreto con el nombre <b>VAPID_PRIVADA</b>. No la pongas en ningún archivo ni se la envíes a nadie.</p>
+    <output id="privada"></output>
+    <button type="button" data-copiar="privada">Copiar la privada</button>
+
+    <h2>Antes de cerrar</h2>
+    <p>Guarda las dos en su lugar ahora: al cerrar esta página desaparecen. Si después las cambias, cada celular tendrá que abrir la página otra vez para seguir recibiendo alertas.</p>
+  </div>
+
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const enTexto = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+    $("crear").addEventListener("click", async () => {
+      try {
+        const par = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+        $("publica").textContent = enTexto(await crypto.subtle.exportKey("raw", par.publicKey));
+        $("privada").textContent = (await crypto.subtle.exportKey("jwk", par.privateKey)).d;
+        $("claves").hidden = false;
+        $("crear").disabled = true;              // así no se mezclan claves de dos parejas distintas
+        $("estado").textContent = "Listo. Copia cada una en su lugar.";
+      } catch {
+        $("estado").textContent = "Este navegador no pudo crearlas. Abre esta página en Chrome o Firefox actualizados.";
+      }
+    });
+    for (const boton of document.querySelectorAll("[data-copiar]")) {
+      boton.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText($(boton.dataset.copiar).textContent); boton.textContent = "Copiada"; }
+        catch { $("estado").textContent = "No se pudo copiar sola: toca la clave y cópiala a mano."; }
+      });
+    }
+  </script>
+</body>
+</html>

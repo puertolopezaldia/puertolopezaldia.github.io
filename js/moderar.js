@@ -228,12 +228,14 @@
     const aviso = $("alertas-aviso");
     aviso.hidden = !estado.alertas;
     if (!estado.alertas) return;
-    const ultima = Math.max(0, ...estado.alertas.map((a) => new Date(a.actualizado).getTime()));
-    const atrasada = Date.now() - ultima > 3 * 3600000;
-    aviso.className = "aviso " + (!ultima ? "aviso-amarillo" : atrasada ? "aviso-rojo" : "aviso-gris");
-    aviso.textContent = !ultima ? "Las alertas automáticas todavía no se han puesto en marcha. Mira README.md, paso 4."
-      : atrasada ? "Las alertas automáticas no se revisan desde " + haceCuanto(ultima) + ". En GitHub, entra a «Actions» y mira qué pasó."
-      : "Alertas automáticas: última revisión " + haceCuanto(ultima) + ".";
+    const NOMBRES = { mar: "el mar", lluvia: "la lluvia", emergencia: "el modo emergencia" };
+    const revisado = estado.alertas.map((a) => ({ nombre: NOMBRES[a.clave], momento: new Date(a.actualizado).getTime() })).sort((a, b) => a.momento - b.momento);
+    const atrasados = revisado.filter((r) => Date.now() - r.momento > 3 * 3600000);
+    aviso.className = "aviso " + (!revisado.length ? "aviso-amarillo" : atrasados.length ? "aviso-rojo" : "aviso-gris");
+    aviso.textContent = !revisado.length ? "Las alertas automáticas todavía no se han puesto en marcha. Mira README.md, paso 4."
+      : atrasados.length ? "Las alertas automáticas no revisan " + (atrasados.length === revisado.length ? "nada" : atrasados.map((r) => r.nombre).join(" ni ")) +
+        " desde " + haceCuanto(atrasados[0].momento) + ". En GitHub, entra a «Actions» y mira qué pasó."
+      : "Alertas automáticas: última revisión " + haceCuanto(revisado[revisado.length - 1].momento) + ".";
   }
 
   // Siete barras, una por día, con su número encima

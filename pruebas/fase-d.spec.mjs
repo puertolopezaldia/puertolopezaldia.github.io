@@ -283,7 +283,7 @@ test("dice cuándo se revisaron las alertas y avisa si se detuvieron", async ({ 
   await expect(aviso).toHaveText(/última revisión hace 1[12] min/);
   await supabase.bd.query("update public.estado_alertas set actualizado = now() - interval '9 hours 30 minutes'");
   await page.reload();
-  await expect(aviso).toContainText("no se revisan desde hace 9 h");
+  await expect(aviso).toContainText("no revisan nada desde hace 9 h");
   await expect(aviso).toHaveClass(/aviso-rojo/);
 });
 

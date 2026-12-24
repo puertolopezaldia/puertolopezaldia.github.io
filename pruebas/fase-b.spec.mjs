@@ -151,8 +151,10 @@ test("se vota desde la ventana del mapa y un reporte con 3 'ya está bien' de m�
   await abrir({ supabase }); await listo(page);
   await filas(page).locator(".reporte-abrir").click();
   await page.locator(".ventana").getByRole("button", { name: "Ya está bien" }).click();
-  await expect(page.locator(".ventana .votos-mensaje")).toHaveText("Gracias por avisar");
   await expect(filas(page).locator(".votos-mensaje")).toHaveText("Gracias por avisar");
+  await page.waitForTimeout(500);                       // si el mapa creyera que lo tocaron a él, cerraría la ventana en 200 ms
+  await expect(page.locator(".ventana .votos-mensaje")).toHaveText("Gracias por avisar");
+  await expect(page.locator("#lugar-texto")).toHaveText("Toca el mapa para marcar el lugar.");
   await page.reload();
   await expect(page.locator("#reportes-lista")).toHaveText("No hay calles reportadas en los últimos 7 días.");
   await expect(marcas(page)).toHaveCount(0);

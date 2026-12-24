@@ -17,7 +17,8 @@
   13. Servicios y turismo
   14. Directorio
   15. Compartir por WhatsApp
-  16. Arranque
+  16. Alertas en este celular
+  17. Arranque
 
   Las funciones cortas que se repiten (crear, pedir, fechas...) están en js/ayudas.js
   y la regla de niveles en js/niveles.js.
@@ -41,6 +42,7 @@
     mar: null,
     marExtra: null,      // temperatura y marea: opcional
     emergencia: null,    // fila de Supabase; si no hay, manda datos.json
+    alertaTocada: null,  // la emergencia que decía una alerta, mientras no llegan los datos nuevos
     reportes: [],
     hayReportes: null,   // true: se cargaron; false: no se pudo; null: todavía no se sabe
     negocios: [],
@@ -255,14 +257,6 @@
 
   /* ========== 4. EL MAR ========== */
 
-  // Un consejo para cada nivel. Se muestran en las tarjetas de cada día.
-  const CONSEJO_MAR = {
-    1: "Sin oleaje fuerte previsto. Revisa el aviso del INOCAR antes de salir.",
-    2: "Sal solo si es necesario, con chaleco y radio, y avisa a tu familia.",
-    3: "Mejor no salgas. Asegura bien tu embarcación.",
-    0: "No hay datos de este día. Consulta el aviso del INOCAR."
-  };
-
   // De dónde vienen las olas, en palabras. 225 grados → "del suroeste"
   function direccion(gradosDesdeNorte) {
     const nombres = ["del norte", "del noreste", "del este", "del sureste", "del sur", "del suroeste", "del oeste", "del noroeste"];
@@ -367,7 +361,7 @@
       return crear("article", { class: "dia", "data-nivel": n },
         crear("div", { class: "dia-cabeza" }, crear("span", { class: "dia-nombre" }, nombreDia(dia)), textoNivel(n)),
         maxima !== null && crear("p", null, "Olas hasta " + metros(maxima)),
-        crear("p", { class: "dia-consejo" }, CONSEJO_MAR[n]));
+        crear("p", { class: "dia-consejo" }, N.CONSEJO_MAR[n]));
     }));
   }
 
@@ -841,7 +835,10 @@
   function botonesVoto(r, mensaje) {
     const voto = votados[r.id];
     const boton = (tipo, texto) => crear("button", {
-      type: "button", class: "boton-voto", "aria-pressed": voto === tipo ? "true" : null, disabled: !!voto, onclick: () => votar(r, tipo)
+      type: "button", class: "boton-voto", "aria-pressed": voto === tipo ? "true" : null, disabled: !!voto,
+      // Al votar se cambian los botones. Si el toque siguiera su camino, el mapa creería
+      // que lo tocaron a él: cerraría la ventana y marcaría un lugar para reportar.
+      onclick: (e) => { e.stopPropagation(); votar(r, tipo); }
     }, texto);
     return crear("div", { class: "votos", "data-votos": r.id },
       boton("sigue", "Sigue así"), boton("ya_bien", "Ya está bien"),
@@ -1145,7 +1142,7 @@
   // Los albergues salen siempre de datos.json, porque son datos verificados
   const albergues = () => ((manual().emergencia || {}).albergues || []).filter((a) => a && a.nombre);
   // Con Supabase manda la tabla "emergencia"; sin Supabase, datos.json
-  const emergencia = () => estado.emergencia || manual().emergencia || {};
+  const emergencia = () => estado.alertaTocada || estado.emergencia || manual().emergencia || {};
 
   function detalleAlbergue(a, claseBoton) {
     return [
@@ -1159,9 +1156,12 @@
 
   async function cargarEmergencia() {
     if (!conSupabase) return;
-    estado.emergencia = (await leerAlmacen("emergencia")).datos;
+    const r = await leerAlmacen("emergencia");
+    estado.emergencia = r.datos;
+    if (!r.viejo) estado.alertaTocada = null;
     pintarEmergencia();
     pintarCompartir();
+    irAlDestino();
   }
 
   function pintarEmergencia() {
@@ -1355,7 +1355,153 @@
     $("compartir").href = "https://wa.me/?text=" + encodeURIComponent(textoParaCompartir());
   }
 
-  /* ========== 16. ARRANQUE ========== */
+  /* ========== 16. ALERTAS EN ESTE CELULAR ========== */
+  /*
+    Quien activa las alertas queda anotado en la tabla push_suscripciones. Las envía
+    scripts/alertas.mjs desde GitHub y las muestra sw.js, aunque la página esté cerrada.
+  */
+
+  const conAlertas = conSupabase && !!C.VAPID_PUBLICA;            // sin Supabase no hay dónde anotarse
+  const canalTelegram = enlaceSeguro(C.TELEGRAM_CANAL);
+  const recibeAvisos = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Los iPad modernos dicen ser una Mac, pero tienen pantalla táctil
+  const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  // La clave pública es un texto y el navegador la pide en números. Si no mide 65, está mal copiada.
+  function claveDeAlertas() {
+    try {
+      const clave = Uint8Array.from(atob(String(C.VAPID_PUBLICA).trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      return clave.length === 65 ? clave : null;
+    } catch { return null; }
+  }
+
+  function ayudaDeAlertas(activas) {
+    if (!conAlertas || activas) return "";
+    if (!claveDeAlertas()) return "Las alertas al celular todavía no funcionan: VAPID_PUBLICA está mal copiada en js/config.js (README.md, paso 4).";
+    if (!recibeAvisos && esIphone && !navigator.standalone) return "En iPhone, primero pon esta página en tu pantalla de inicio: toca Compartir y luego Agregar a pantalla de inicio. Ábrela desde ese ícono y activa aquí las alertas.";
+    if (!recibeAvisos) return "Este navegador no puede recibir alertas. Abre la página en Chrome" + (canalTelegram ? " o únete al canal de Telegram." : ".");
+    if (Notification.permission === "denied") return "Los avisos de esta página están bloqueados. Permite las notificaciones en el ícono que está junto a la dirección, o en los ajustes del celular, y toca «Activar alertas».";
+    return "";
+  }
+
+  function pintarAlertas(activas) {
+    const boton = $("activar-alertas"), ayuda = $("alertas-ayuda");
+    $("alertas").hidden = $("menu-alertas").hidden = !conAlertas && !canalTelegram;
+    $("ir-a-alertas").hidden = $("alertas").hidden || activas;
+    boton.hidden = !conAlertas || !recibeAvisos || !claveDeAlertas();
+    boton.disabled = activas;
+    boton.classList.toggle("activadas", activas);
+    boton.replaceChildren(icono(activas ? "visto" : "campana"), activas ? "Alertas activadas" : "Activar alertas");
+    $("desactivar-alertas").hidden = !activas;
+    $("canal-telegram").hidden = !canalTelegram;
+    if (canalTelegram) $("canal-telegram").href = canalTelegram;
+    ayuda.textContent = ayudaDeAlertas(activas);
+    ayuda.hidden = !ayuda.textContent;
+  }
+
+  // Anota este celular en la base. Como la base no deja leer la lista, el celular recuerda
+  // que ya se anotó. Si se repite, la base responde "ya existe" y no pasa nada.
+  async function anotarCelular(suscripcion) {
+    const { endpoint, keys } = suscripcion.toJSON();
+    await supabase("/rest/v1/push_suscripciones", conDatos("POST", { endpoint, p256dh: keys.p256dh, auth: keys.auth }))
+      .catch((e) => { if (!yaExiste(e)) throw e; });
+    caja.guardar("alertas", { endpoint, momento: Date.now() });
+  }
+
+  // Si quien administra cambia la clave, las suscripciones hechas con la anterior ya no sirven
+  function mismaClave(suscripcion) {
+    const usada = suscripcion.options && suscripcion.options.applicationServerKey;
+    return !usada || String(new Uint8Array(usada)) === String(claveDeAlertas());
+  }
+
+  async function suscribir(registro) {
+    let suscripcion = await registro.pushManager.getSubscription();
+    if (suscripcion && !mismaClave(suscripcion)) { await suscripcion.unsubscribe(); suscripcion = null; }
+    if (!suscripcion) suscripcion = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveDeAlertas() });
+    await anotarCelular(suscripcion);
+  }
+
+  async function activarAlertas() {
+    $("activar-alertas").disabled = true;
+    decir("mensaje-alertas", "espera", "Activando…");
+    try {
+      const permiso = await Notification.requestPermission();
+      if (permiso !== "granted") {
+        pintarAlertas(false);
+        decir("mensaje-alertas", "mal", permiso === "denied" ? "" : "Falta tu permiso. Toca «Activar alertas» y luego «Permitir».");
+        return;
+      }
+      await navigator.serviceWorker.register("sw.js");
+      const registro = await navigator.serviceWorker.ready;
+      await suscribir(registro);
+      pintarAlertas(true);
+      decir("mensaje-alertas", "bien", "Listo. Este celular recibirá las alertas.");
+      // Un aviso de muestra, para que la persona lo reconozca y sepa que sí se ven
+      await registro.showNotification("Alertas activadas", {
+        body: "Así se verán los avisos de Puerto López.", tag: "muestra", icon: "icono-192.png", badge: "insignia-96.png", data: { url: "./#alertas" }
+      }).catch(() => {});
+    } catch (error) {
+      console.warn("No se activaron las alertas:", error);
+      pintarAlertas(false);
+      decir("mensaje-alertas", "mal", "No se pudieron activar. " + queHacer(error));
+    }
+  }
+
+  // Al darse de baja, el servicio de avisos responde "ya no existe" y el script borra el celular de la lista
+  async function desactivarAlertas() {
+    try {
+      const registro = await navigator.serviceWorker.getRegistration();
+      const suscripcion = registro && await registro.pushManager.getSubscription();
+      if (suscripcion) await suscripcion.unsubscribe();
+      caja.guardar("alertas", null);
+      pintarAlertas(false);
+      decir("mensaje-alertas", "bien", "Listo. Este celular ya no recibirá alertas.");
+      $("activar-alertas").focus();
+    } catch {
+      decir("mensaje-alertas", "mal", "No se pudo. Intenta otra vez.");
+    }
+  }
+
+  // Al abrir la página: ¿este celular ya las tenía activadas?
+  async function iniciarAlertas() {
+    pintarAlertas(false);
+    if (!conAlertas || !recibeAvisos || !claveDeAlertas() || Notification.permission !== "granted") return;
+    const registro = await navigator.serviceWorker.getRegistration();
+    const suscripcion = registro && await registro.pushManager.getSubscription();
+    if (!suscripcion) return;
+    const anotado = caja.leer("alertas") || {}, yaEstaba = anotado.endpoint === suscripcion.endpoint && mismaClave(suscripcion);
+    if (yaEstaba) pintarAlertas(true);
+    // Una vez por semana se anota de nuevo, por si la lista de la base se borró
+    if (yaEstaba && Date.now() - anotado.momento < UNA_SEMANA) return;
+    try { await suscribir(registro); pintarAlertas(true); } catch { /* sin señal: se intenta la próxima vez */ }
+  }
+
+  // Alguien tocó una alerta: sw.js abre la página y le pasa lo que decía.
+  // Si no hay señal para traer los detalles de la emergencia, al menos se muestra ese texto.
+  async function alTocarAlerta(alerta) {
+    destino = String(alerta.url || "").split("#")[1] || null;
+    if (alerta.tag === "emergencia") {
+      estado.alertaTocada = { activa: true, titulo: String(alerta.titulo).replace(/^\S*\s*EMERGENCIA:\s*/, ""), mensaje: String(alerta.cuerpo) };
+      pintarEmergencia();
+      irAlDestino();
+    }
+    await (Date.now() - ultimaVez < 20000 ? cargaEnCurso : actualizar());
+    irAlDestino();
+    destino = null;
+    if (alerta.tag === "emergencia" && emergencia().activa !== true) avisar("Esa emergencia ya no está activa.", "bien");
+  }
+
+  /* ========== 17. ARRANQUE ========== */
+
+  // Quien llega desde una alerta trae "#mar", "#clima" o "#emergencia". Los datos tardan
+  // un poco y empujan la página hacia abajo: cuando llegan, se vuelve a esa sección.
+  // Si la persona ya tocó la pantalla, no se la mueve.
+  let destino = location.hash.slice(1) || null;
+  function irAlDestino() {
+    const seccion = ["emergencia", "mar", "clima", "alertas"].includes(destino) && $(destino);
+    if (seccion && !seccion.hidden) seccion.scrollIntoView({ block: "start", behavior: "instant" });
+  }
+  for (const gesto of ["pointerdown", "wheel", "keydown"]) window.addEventListener(gesto, () => { destino = null; }, { passive: true });
 
   function pintarTiempo() {
     pintarCabecera();
@@ -1385,11 +1531,12 @@
     if (servicios || estado.emergencia) pintarTodo();
   }
 
-  let ultimaVez = 0;
+  let ultimaVez = 0, cargaEnCurso = null;
   function actualizar() {
     ultimaVez = Date.now();
     enviarPendientes();
-    return Promise.all([cargarManual(), cargarTiempo(), cargarEmergencia(), cargarReportes(), cargarNegocios()]);
+    cargaEnCurso = Promise.all([cargarManual(), cargarTiempo(), cargarEmergencia(), cargarReportes(), cargarNegocios()]);
+    return cargaEnCurso;
   }
   // Cada minuto y al volver a la página: datos nuevos si pasaron 5 minutos, y lo que falte enviar
   function actualizarSiHaceFalta() {
@@ -1426,6 +1573,8 @@
   });
   $("buscar-negocio").addEventListener("input", pintarDirectorio);
   $("form-negocio").addEventListener("submit", inscribirNegocio);
+  $("activar-alertas").addEventListener("click", activarAlertas);
+  $("desactivar-alertas").addEventListener("click", desactivarAlertas);
   $("negocio-categoria").append(crear("option", { value: "" }, "Elige una"), ...CATEGORIAS.map((c) => crear("option", { value: c }, c)));
 
   // El botón flotante lleva al mapa, porque el primer paso es tocarlo.
@@ -1440,8 +1589,10 @@
   pintarAvisoDemo();
   pintarGuardado();
   pintarPendientes();
-  actualizar();
+  actualizar().then(() => { irAlDestino(); destino = null; document.documentElement.classList.add("lista"); });
   iniciarMapa();
+  iniciarAlertas();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.alerta) alTocarAlerta(e.data.alerta); });
   if (document.readyState === "complete") prepararSinConexion(); else window.addEventListener("load", prepararSinConexion);
   document.addEventListener("visibilitychange", actualizarSiHaceFalta);
   window.addEventListener("online", actualizar);

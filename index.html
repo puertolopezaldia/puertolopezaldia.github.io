@@ -42,6 +42,9 @@
   <symbol id="i-lugar" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.5a7 7 0 0 0-14 0C5 14.8 12 22 12 22zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
   <symbol id="i-ruta" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4.5M12 17v.5"/></symbol>
+  <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21.5h4M12 5V2.5"/></symbol>
+  <symbol id="i-visto" viewBox="0 0 24 24"><path d="m4 12.5 5.5 5.5L20 6.5"/></symbol>
+  <symbol id="i-avion" viewBox="0 0 24 24"><path d="M21 4 2.5 11.5l6 2.2L18 7.5l-6.8 7.8.3 5 3-3.4 4 2.6z"/></symbol>
   <symbol id="i-camara" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
 </svg>
 
@@ -54,6 +57,7 @@
     <li><a href="#calles">Calles</a></li>
     <li><a href="#mar">Mar</a></li>
     <li><a href="#clima">Clima</a></li>
+    <li id="menu-alertas" hidden><a href="#alertas">Alertas</a></li>
     <li><a href="#servicios">Servicios</a></li>
     <li><a href="#directorio">Directorio</a></li>
     <li><a href="#turismo">Para visitar</a></li>
@@ -85,6 +89,7 @@
       <a class="boton boton-whatsapp" id="compartir" href="https://wa.me/" target="_blank" rel="noopener">
         <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"></use></svg>Compartir por WhatsApp
       </a>
+      <a class="ir-a-alertas" id="ir-a-alertas" href="#alertas" hidden><svg class="icono" aria-hidden="true"><use href="#i-campana"></use></svg>Recibir las alertas</a>
     </div>
   </div>
 </header>
@@ -230,6 +235,22 @@
       <h3>Los próximos días</h3>
       <div class="dias" id="clima-dias"></div>
       <p class="fuente">Pronóstico para Puerto López. Datos de <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+    </div>
+  </section>
+
+  <!-- Solo se ve si las alertas o el canal de Telegram están configurados en js/config.js -->
+  <section class="alertas" id="alertas" aria-labelledby="alertas-titulo" hidden>
+    <div class="ancho">
+      <h2 id="alertas-titulo">Recibe las alertas en este celular</h2>
+      <p>Te avisamos solo cuando el mar o la lluvia suben a Precaución o Peligro, o si hay una emergencia. Sin anuncios.</p>
+      <p class="alertas-ayuda" id="alertas-ayuda" hidden></p>
+      <div class="alertas-botones">
+        <button type="button" class="boton boton-coral" id="activar-alertas" hidden>Activar alertas</button>
+        <a class="boton boton-claro" id="canal-telegram" target="_blank" rel="noopener" hidden><svg class="icono" aria-hidden="true"><use href="#i-avion"></use></svg>Canal de Telegram</a>
+        <button type="button" class="boton boton-enlace" id="desactivar-alertas" hidden>Dejar de recibirlas</button>
+      </div>
+      <p class="mensaje" id="mensaje-alertas" role="status"></p>
+      <p class="nota">Los avisos pueden tardar media hora o más. Si ves peligro, no esperes: llama al 911.</p>
     </div>
   </section>
 

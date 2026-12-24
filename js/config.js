@@ -19,7 +19,7 @@ window.CONFIG = {
   SUPABASE_CLAVE: "",    // "Publishable key": empieza con sb_publishable_
 
   // ---------- Alertas (opcional) ----------
-  VAPID_PUBLICA: "",     // Clave PÚBLICA de las notificaciones
+  VAPID_PUBLICA: "",     // Clave PÚBLICA de las notificaciones. Se crea en scripts/claves.html
   TELEGRAM_CANAL: "",    // Ejemplo: "https://t.me/nombre_del_canal"
 
   // ---------- El lugar ----------
