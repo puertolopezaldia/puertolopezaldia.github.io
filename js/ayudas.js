@@ -2,7 +2,7 @@
   AYUDAS: funciones pequeñas que usan la página (app.js) y el panel (moderar.js)
 
   Índice:
-   1. Crear elementos en pantalla
+   1. Crear elementos en pantalla y mostrar mensajes
    2. Guardar en el celular y pedir datos por internet
    3. Fechas y números (siempre con la hora de Ecuador)
    4. Hablar con Supabase
@@ -16,7 +16,7 @@ window.Ayudas = (function () {
 
   const C = window.CONFIG || {};
 
-  /* ========== 1. CREAR ELEMENTOS ========== */
+  /* ========== 1. CREAR ELEMENTOS Y MOSTRAR MENSAJES ========== */
 
   const $ = (id) => document.getElementById(id);
 
@@ -50,6 +50,44 @@ window.Ayudas = (function () {
   // "(05) 230-0000" → "052300000"
   const soloNumeros = (telefono) => String(telefono || "").replace(/[^\d+]/g, "");
   const esNumero = (v) => typeof v === "number" && Number.isFinite(v);
+
+  function botonLlamar(telefono, clase, texto) {
+    const limpio = soloNumeros(telefono);
+    if (!limpio) return null;
+    return crear("a", { class: "boton " + (clase || ""), href: "tel:" + limpio }, icono("telefono"), texto || "Llamar al " + telefono);
+  }
+  // 0991234567 → https://wa.me/593991234567. Solo los celulares tienen WhatsApp.
+  function enlaceWhatsApp(telefono) {
+    const n = soloNumeros(telefono).replace(/^(\+?593)/, "0");
+    return /^09\d{8}$/.test(n) ? "https://wa.me/593" + n.slice(1) : null;
+  }
+
+  // Los tres colores de los reportes
+  const GRAVEDAD = {
+    1: { texto: "Se pasa con cuidado", color: "#2e9e5b" },
+    2: { texto: "Se pasa con dificultad", color: "#f2a516" },
+    3: { texto: "No se puede pasar", color: "#d7263d" }
+  };
+  const bola = (gravedad) => crear("span", { class: "bola", "data-gravedad": gravedad });
+  // Un reporte se oculta cuando los "ya está bien" superan en 3 a los "sigue así".
+  // La misma regla está en la vista reportes_visibles de supabase.sql.
+  const VOTOS_PARA_OCULTAR = 3;
+
+  // Pone un mensaje en un lugar de la página. tipo: "bien", "mal" o "espera"
+  function decir(id, tipo, texto) {
+    const el = $(id);
+    el.dataset.tipo = tipo || "";
+    el.textContent = texto || "";
+  }
+  // Un mensaje que aparece abajo por unos segundos
+  let relojAviso = null;
+  function avisar(texto, tipo) {
+    if (!texto) return;
+    decir("globo", tipo, texto);
+    $("globo").hidden = false;
+    clearTimeout(relojAviso);
+    relojAviso = setTimeout(() => { $("globo").hidden = true; }, 12000);
+  }
 
   /* ========== 2. GUARDAR Y PEDIR DATOS ========== */
 
@@ -197,9 +235,10 @@ window.Ayudas = (function () {
     return pedir(direccion + ruta, { ...opciones, headers: cabeceras }, espera);
   }
   // Arma un pedido que lleva datos. "return=minimal" pide que no devuelva nada.
-  const conDatos = (metodo, datos) => ({
+  // Para las fotos y la sesión se pasa null, porque esos servicios no usan "Prefer".
+  const conDatos = (metodo, datos, prefiere = "return=minimal") => ({
     method: metodo,
-    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    headers: { "Content-Type": "application/json", ...(prefiere && { Prefer: prefiere }) },
     body: JSON.stringify(datos)
   });
 
@@ -209,7 +248,8 @@ window.Ayudas = (function () {
     ? direccion + "/storage/v1/object/public/fotos/" + nombre : null);
 
   return {
-    $, crear, icono, enlaceSeguro, soloNumeros, esNumero,
+    $, crear, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
+    GRAVEDAD, VOTOS_PARA_OCULTAR,
     caja, pedir, traer, idNuevo,
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
     sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto,

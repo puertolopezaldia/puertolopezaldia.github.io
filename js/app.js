@@ -28,6 +28,9 @@
 (function () {
   "use strict";
 
+  // Si el enlace del correo de un moderador cayó en esta página, se lo manda al panel
+  if (/[#&](access_token|error_code)=/.test(location.hash)) { location.replace("moderar.html" + location.hash); return; }
+
   const C = window.CONFIG || {};
   const N = window.Niveles;
 
@@ -46,19 +49,14 @@
 
   // Funciones pequeñas que se comparten con el panel: están en js/ayudas.js
   const {
-    $, crear, icono, enlaceSeguro, soloNumeros, esNumero, caja, pedir, traer, idNuevo,
+    $, crear, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
+    caja, pedir, traer, idNuevo, GRAVEDAD, VOTOS_PARA_OCULTAR,
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
     sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto, numero, metros, milimetros, grados,
     conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
   } = window.Ayudas;
 
   const tresDias = () => [0, 1, 2].map((n) => sumarDias(hoy(), n));
-
-  function botonLlamar(telefono, clase, texto) {
-    const limpio = soloNumeros(telefono);
-    if (!limpio) return null;
-    return crear("a", { class: "boton " + (clase || ""), href: "tel:" + limpio }, icono("telefono"), texto || "Llamar al " + telefono);
-  }
 
   function textoNivel(nivel) {
     return crear("span", { class: "nivel", "data-nivel": nivel },
@@ -515,9 +513,19 @@
     mapa.on("click", (e) => ponerLugar(e.latlng.lat, e.latlng.lng));
     mapa.on("popupopen popupclose", (e) => lienzo.classList.toggle("con-ventana", e.type === "popupopen"));
     if (lugar) ponerLugar(lugar.lat, lugar.lon);
+    irAlPunto();
     pintarAlbergues();
     pintarMarcas();
     cargarRios();
+  }
+
+  // El panel abre el mapa en un punto con ./?lat=-1.55&lon=-80.81#mapa
+  function irAlPunto() {
+    const pedido = new URLSearchParams(location.search);
+    const lat = Number(pedido.get("lat")), lon = Number(pedido.get("lon"));
+    if (!pedido.has("lat") || !enLaZona(lat, lon)) return;
+    mapa.setView([lat, lon], 17, { animate: false });
+    window.L.circleMarker([lat, lon], { radius: 24, color: "#0b4f6c", weight: 4, fill: false, interactive: false }).addTo(mapa);
   }
 
   const RIO = {
@@ -681,7 +689,7 @@
 
   const enElCelular = {
     todos: () => caja.leer("demo_reportes") || [],
-    reportes: async () => enElCelular.todos().filter((r) => r.ya_bien - r.sigue < 3),
+    reportes: async () => enElCelular.todos().filter((r) => r.ya_bien - r.sigue < VOTOS_PARA_OCULTAR),
     negocios: async () => caja.leer("demo_negocios") || [],
     emergencia: async () => null,
     async enviar({ reporte, foto }) {
@@ -726,11 +734,6 @@
 
   /* ========== 8. REPORTES: LISTA, MAPA Y VOTOS ========== */
 
-  const GRAVEDAD = {
-    1: { texto: "Se pasa con cuidado", color: "#2e9e5b" },
-    2: { texto: "Se pasa con dificultad", color: "#f2a516" },
-    3: { texto: "No se puede pasar", color: "#d7263d" }
-  };
   const EN_LISTA = 8;                 // cuántos se ven antes de tocar "Ver los demás"
   const marcas = new Map();           // id del reporte → su círculo en el mapa
   const votados = caja.leer("votos") || {};   // id del reporte → qué votó este celular
@@ -779,7 +782,6 @@
   // "hace 2 h. Confirmado por 3 vecinos"
   const cuandoYCuantos = (r) => haceCuanto(r.creado) +
     (r.sigue ? ". Confirmado por " + r.sigue + (r.sigue === 1 ? " vecino" : " vecinos") : "");
-  const bola = (gravedad) => crear("span", { class: "bola", "data-gravedad": gravedad });
 
   function filaReporte(r) {
     const mini = fotoMini(r);
@@ -880,13 +882,6 @@
     const el = $("error-" + campo);
     el.textContent = texto || "";
     el.hidden = !texto;
-  }
-
-  // Muestra un mensaje debajo de un formulario. tipo: "bien", "mal" o "espera"
-  function decir(id, tipo, texto) {
-    const el = $(id);
-    el.dataset.tipo = tipo || "";
-    el.textContent = texto || "";
   }
 
   // Apenas se corrige un dato, se borra su mensaje en rojo
@@ -1145,16 +1140,6 @@
     ].filter(Boolean).join(" "), rechazados.length || vencidos.length ? "mal" : "bien");
   }
 
-  // Un mensaje que aparece abajo por unos segundos, en cualquier parte de la página
-  let relojAviso = null;
-  function avisar(texto, tipo) {
-    if (!texto) return;
-    decir("globo", tipo, texto);
-    $("globo").hidden = false;
-    clearTimeout(relojAviso);
-    relojAviso = setTimeout(() => { $("globo").hidden = true; }, 12000);
-  }
-
   /* ========== 12. EMERGENCIA ========== */
 
   // Los albergues salen siempre de datos.json, porque son datos verificados
@@ -1284,12 +1269,6 @@
   const todosLosNegocios = () => [...listaManual("directorio"), ...estado.negocios]
     .filter((n) => n && n.nombre)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-
-  // 0991234567 → https://wa.me/593991234567. Solo los celulares tienen WhatsApp.
-  function enlaceWhatsApp(telefono) {
-    const n = soloNumeros(telefono).replace(/^(\+?593)/, "0");
-    return /^09\d{8}$/.test(n) ? "https://wa.me/593" + n.slice(1) : null;
-  }
 
   function pintarDirectorio() {
     const negocios = todosLosNegocios();

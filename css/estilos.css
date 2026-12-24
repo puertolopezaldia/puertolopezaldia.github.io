@@ -6,7 +6,8 @@
    2. Base               7. Gráficos               12. Servicios y turismo
    3. Botones            8. Pastillas              13. Directorio
    4. Cabecera y menú    9. Mapa                   14. Pie de página
-   5. Emergencia        10. Formularios            15. Pantallas grandes
+   5. Emergencia        10. Formularios            15. Panel de moderadores
+                                                    16. Pantallas grandes
 
   Los colores de nivel (verde, amarillo y rojo) siempre van con un texto al
   lado: hay personas que no los distinguen.
@@ -509,7 +510,69 @@ legend { padding: 0; }
 .pie-enlaces { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .pie-enlaces a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
 
-/* ===== 15. PANTALLAS GRANDES ===== */
+/* ===== 15. PANEL DE MODERADORES (moderar.html) ===== */
+.entrada { display: grid; gap: 14px; max-width: 560px; margin-inline: auto; padding: 48px 16px; }
+.entrada form { display: grid; gap: 14px; }
+.entrada .campo-titulo { margin-bottom: -6px; }
+.instrucciones { display: grid; gap: 6px; padding-left: 24px; list-style: decimal; }
+.codigo { margin: 0; padding: 14px; border-radius: 10px; background: var(--gris-fondo); font: 1rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.lateral { position: sticky; top: 0; z-index: 10; background: var(--azul-menu); color: #f6ead3; --foco: #fff; }
+.lateral-titulo { padding: 12px 16px 2px; font-weight: 800; }
+.lateral ul { display: flex; gap: 2px; padding-inline: 6px; overflow-x: auto; scrollbar-width: none; }
+.lateral button, .lateral a {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 8px 11px;
+  border: 0; border-bottom: 4px solid transparent; background: none; color: inherit;
+  font: inherit; font-size: 1rem; font-weight: 650; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.lateral button:hover, .lateral a:hover { text-decoration: underline; }
+.lateral :focus-visible { outline-offset: -4px; }
+.lateral [aria-current="page"] { border-bottom-color: var(--coral); color: #fff; font-weight: 800; }
+.cuenta { min-width: 26px; padding: 1px 8px; border-radius: 999px; background: #f6ead3; color: #083d54; font-size: 1rem; font-weight: 800; text-align: center; }
+.cuenta-roja { background: var(--rojo); color: #fff; }
+
+.panel-contenido { min-width: 0; max-width: 900px; padding: 26px 16px 90px; }
+.panel-contenido > section { display: grid; gap: 14px; }
+.panel-contenido h1 { font-size: 2rem; }
+.panel-contenido h2 { margin-top: 14px; font-size: 1.3125rem; letter-spacing: -.005em; }
+.panel-contenido #panel-aviso { margin-bottom: 16px; }
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.cifra { padding: 12px 14px; border: 1px solid var(--borde); border-radius: 12px; background: var(--tarjeta); }
+.cifra-valor { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.cifra-nombre { color: var(--suave); font-size: 1rem; font-weight: 600; }
+
+/* Siete barras, una por día */
+.semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 14px 10px 10px; border: 1px solid var(--borde); border-radius: 12px; background: var(--tarjeta); text-align: center; }
+.semana li { display: grid; justify-items: center; }
+.semana-valor { font-weight: 750; font-variant-numeric: tabular-nums; }
+.semana-alto { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 96px; border-bottom: 2px solid var(--borde-campo); }
+.semana-barra { width: min(34px, 72%); border-radius: 4px 4px 0 0; background: var(--enlace); }
+.semana-dia { margin-top: 4px; color: var(--suave); font-size: 1rem; }
+
+.reporte-fila { display: flex; align-items: flex-start; gap: 11px; padding: 14px 14px 0; }
+.reporte-fila .bola { margin-top: 1px; }
+.reporte > .acciones { padding: 12px 14px 14px; }
+.reporte > .mensaje { margin: 0; padding: 0 14px 14px; }
+.etiqueta { justify-self: start; margin-top: 3px; padding: 1px 10px; border-radius: 6px; background: var(--aviso-fondo); color: var(--aviso-texto); font-size: 1rem; font-weight: 700; }
+.negocio .acciones { margin-top: 8px; }
+.negocio .mensaje { margin-top: 8px; }
+.panel .tarjeta-formulario { max-width: none; margin-top: 0; }
+.boton-emergencia { background: var(--rojo); color: #fff; }
+#cambiar-emergencia { min-height: 62px; font-size: 1.25rem; font-weight: 850; }
+
+@media (min-width: 900px) {
+  .panel { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+  .lateral { height: 100vh; padding: 18px 10px; }
+  .lateral-titulo { padding: 0 11px 16px; font-size: 1.1875rem; }
+  .lateral ul { display: grid; gap: 4px; padding: 0; overflow: visible; }
+  .lateral button, .lateral a { border: 0; border-left: 5px solid transparent; border-radius: 6px; }
+  .lateral [aria-current="page"] { border-left-color: var(--coral); background: rgb(255 255 255 / .1); }
+  .lateral .cuenta { margin-left: auto; }
+  .panel-contenido { padding: 30px 34px 60px; }
+}
+
+/* ===== 16. PANTALLAS GRANDES ===== */
 @media (min-width: 760px) {
   .ancho { padding-inline: 28px; }
   .menu ul { padding-inline: 17px; }

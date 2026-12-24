@@ -154,8 +154,10 @@ export async function crearSupabase() {
       if (metodo === "PATCH") {
         const cols = Object.keys(pedido.cuerpo).map(nombreSeguro);
         valores.push(JSON.stringify(pedido.cuerpo));
-        await tx.query(`update ${t} t set ${cols.map((c) => `${c} = (select x.${c} from json_populate_record(null::${t}, $${valores.length}) x)`).join(", ")}${filtro}`, valores);
-        return json(204);
+        // Con "return=representation" responde con las filas que de verdad cambiaron
+        const devolver = (cabeceras.prefer || "").includes("return=representation") ? params.get("select").split(",").map(nombreSeguro).map((c) => "t." + c).join(", ") : "1";
+        const { rows } = await tx.query(`update ${t} t set ${cols.map((c) => `${c} = (select x.${c} from json_populate_record(null::${t}, $${valores.length}) x)`).join(", ")}${filtro} returning ${devolver}`, valores);
+        return devolver === "1" ? json(204) : json(200, rows);
       }
       if (metodo === "DELETE") { await tx.query(`delete from ${t} t${filtro}`, valores); return json(204); }
       return json(405, { message: "Método no previsto" });

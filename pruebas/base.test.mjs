@@ -211,8 +211,17 @@ for (const automaticos of [false, true]) {
 
     await t.test("fotos: subir solo con nombre válido; borrar solo moderadores", async () => {
       const subir = (nombre, carpeta = "fotos") => anon(`insert into storage.objects (bucket_id, name) values ('${carpeta}', '${nombre}')`);
-      const id = "0f3c9a52-aaaa-4bbb-8ccc-123456789012";
+      const id = "1f3c9a52-aaaa-4bbb-8ccc-123456789012";
+      // Sin un reporte que la nombre, la foto no entra
+      await falla(subir(id + ".jpg"), "42501");
+      const suyo = await idNuevo({ foto: `'${id}.jpg'` });
       await subir(id + ".jpg"); await subir(id + "-mini.jpg");
+      await falla(subir(id + "-otra.jpg"), "42501");
+      // Si el reporte ya se cerró, tampoco
+      const cerrado = await idNuevo({ foto: "'2f3c9a52-aaaa-4bbb-8ccc-123456789012.jpg'" });
+      await moderadora(`update reportes set estado = 'resuelto' where id = '${cerrado}'`);
+      await falla(subir("2f3c9a52-aaaa-4bbb-8ccc-123456789012.jpg"), "42501");
+      assert.ok(suyo);
       for (const malo of ["corto.jpg", id + ".png", "carpeta/" + id + ".jpg", id.toUpperCase() + ".jpg", id + ".jpg.html"]) await falla(subir(malo), "42501");
       await falla(subir(id + ".jpg", "otra-carpeta"), "42501");
       assert.equal((await anon("select * from storage.objects")).length, 0);

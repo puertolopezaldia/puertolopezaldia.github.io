@@ -326,10 +326,18 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+-- Cualquiera sube una foto, pero solo si antes envió el reporte que la nombra. Así nadie
+-- llena la carpeta con archivos sueltos. "x.jpg" es la foto y "x-mini.jpg" su miniatura.
 drop policy if exists "fotos: subir" on storage.objects;
 create policy "fotos: subir" on storage.objects
   for insert to anon, authenticated
-  with check (bucket_id = 'fotos' and name ~ '^[a-z0-9-]{8,64}\.jpg$');
+  with check (
+    bucket_id = 'fotos'
+    and name ~ '^[a-z0-9-]{8,64}\.jpg$'
+    and exists (
+      select 1 from public.reportes r
+      where r.foto = regexp_replace(objects.name, '-mini\.jpg$', '.jpg'))
+  );
 
 -- Para borrar una foto, Supabase exige poder verla en la lista además de borrarla
 drop policy if exists "fotos: moderadores ven la lista" on storage.objects;
