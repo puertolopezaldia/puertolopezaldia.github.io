@@ -16,9 +16,54 @@
 </head>
 <body>
 
+<svg class="dibujos" aria-hidden="true" focusable="false">
+  <symbol id="i-ola" viewBox="0 0 24 24"><path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 16c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></symbol>
+  <symbol id="i-lluvia" viewBox="0 0 24 24"><path d="M7 14.5a4.3 4.3 0 0 1 .5-8.5A6 6 0 0 1 19 7.6a3.5 3.5 0 0 1-1 6.9M8.5 17l-1.2 3.5M13 17l-1.2 3.5M17.5 17l-1.2 3.5"/></symbol>
+  <symbol id="i-luz" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+  <symbol id="i-farmacia" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+  <symbol id="i-tienda" viewBox="0 0 24 24"><path d="M4 11v9h16v-9M3 8l2-4h14l2 4c0 1.7-1.3 3-3 3s-3-1.3-3-3c0 1.7-1.3 3-3 3s-3-1.3-3-3c0 1.7-1.3 3-3 3S3 9.7 3 8zM10 20v-5h4v5"/></symbol>
+  <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21.5h4M12 5V2.5"/></symbol>
+  <symbol id="i-prohibido" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM7.5 12h9"/></symbol>
+  <symbol id="i-lugar" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.5a7 7 0 0 0-14 0C5 14.8 12 22 12 22zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
+  <symbol id="i-telefono" viewBox="0 0 24 24"><path d="M5 3h4l1.8 4.8L8.3 9.5a12 12 0 0 0 6.2 6.2l1.7-2.5L21 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-sin-senal" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.4-1.7M2 9.3a15 15 0 0 1 4.6-2.8M22 9.3A15 15 0 0 0 10.7 5.5M12 20v.01"/></symbol>
+  <symbol id="d-olas" viewBox="0 0 2880 80" preserveAspectRatio="none"><path d="M0 42C120 14 250 10 380 34s250 34 380 10 230-34 350-14 210 40 330 12v38H0zM1440 42c120-28 250-32 380-8s250 34 380 10 230-34 350-14 210 40 330 12v38H1440z"/></symbol>
+  <symbol id="d-fibra" viewBox="0 0 120 70">
+    <path class="bote-motor" d="M3 33h8l1 15H4zM6 48h3v12H6z"/>
+    <path class="bote-gente" d="M36 41c0-8 1-13 5-13s6 5 6 13zM41.5 27a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM61 41c0-11 1-18 5-18s6 7 6 18zM66.5 22a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM70 27l13 8-1 2-13-6z"/>
+    <path class="bote-casco" d="M8 40l3 15c1 5 6 7 14 7h62c14 0 23-11 30-31-12 7-26 10.5-47 11z"/>
+    <path class="bote-franja" d="M8.6 43l1.3 6.5c25 1.5 38 1.5 58 1.3 20-.3 32-3.5 41.5-9.5 2-3 3.4-5.7 4.6-8.3C101.5 39.5 89 43 70 43.6z"/>
+    <path class="bote-palo" d="M92 38V13"/><circle class="bote-farol" cx="92" cy="12" r="3"/>
+  </symbol>
+  <symbol id="d-barco" viewBox="0 0 120 86">
+    <path class="bote-cabo" d="M58 6 14 33M58 6l56 40M58 20h30"/>
+    <path class="bote-palo" d="M58 52V5M58 22l30-3"/>
+    <path class="bote-cabina" d="M18 52V29h30v23zM15 25h36v5H15z"/>
+    <path class="bote-ventana" d="M22 34h7v7h-7zM33 34h7v7h-7z"/>
+    <path class="bote-casco" d="M5 50l6 22c1 5 6 7 14 7h66c14 0 21-12 27-36-9 5-16 7-26 7.5z"/>
+    <path class="bote-franja" d="M5.8 53l2 7.5 95-1.5c4-1 7-3.5 9.6-7.5l2.6-7C107 49 100 51.5 92 52z"/>
+    <circle class="bote-farol" cx="58" cy="5" r="3"/>
+  </symbol>
+  <symbol id="d-ave" viewBox="0 0 60 24"><path d="M2 15C12 3 22 4 29 12l1 1 1-1c7-8 17-9 27 3-10-7-19-6-26 2l-2 4-2-4C21 9 12 8 2 15z"/></symbol>
+</svg>
+
 <a class="saltar" href="#contenido">Ir al contenido</a>
 
-<header class="cabecera presentacion">
+<header class="cabecera portada presentacion">
+  <!-- La bahía al atardecer. Aquí se mueve solo con los estilos, porque esta página no usa programas -->
+  <div class="escena" data-momento="tarde" aria-hidden="true">
+    <div class="sol"></div>
+    <div class="escena-olas"><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg></div>
+    <svg class="cerros" viewBox="0 0 600 150" preserveAspectRatio="xMinYMax meet">
+      <path class="cerro-lejos" d="M0 58c36-15 66-22 104-16s62 26 108 30 78 22 118 36 70 28 112 42H0z"/>
+      <path class="cerro-cerca" d="M0 86c30-15 60-18 94-6s56 26 98 31 62 18 112 39H0zM470 150c3-11 10-15 17-13s14 6 19 13z"/>
+    </svg>
+    <div class="ave ave-1"><svg><use href="#d-ave"></use></svg></div>
+    <div class="ave ave-2"><svg><use href="#d-ave"></use></svg></div>
+    <div class="ave ave-3"><svg><use href="#d-ave"></use></svg></div>
+    <div class="bote bote-barco"><svg><use href="#d-barco"></use></svg></div>
+    <div class="bote bote-coral"><svg><use href="#d-fibra"></use></svg></div>
+  </div>
   <div class="ancho">
     <p class="fecha">Puerto López al Día</p>
     <h1>Útil todos los días, salvavidas el día que importa</h1>
@@ -27,43 +72,44 @@
   </div>
 </header>
 
+<div class="hoja">
 <main id="contenido">
 
   <section class="seccion">
-    <div class="ancho columnas">
+    <div class="ancho">
       <h2>Por qué existe</h2>
-      <p class="parrafo">En una emergencia nadie instala una aplicación nueva ni confía en una que no conoce. Por eso esta página sirve todos los días. Si El Niño trae peligro, ya la tienes a mano y ya sabes usarla.</p>
+      <p class="parrafo parrafo-grande">En una emergencia nadie instala una aplicación nueva ni confía en una que no conoce. Por eso esta página sirve todos los días. Si El Niño trae peligro, ya la tienes a mano y ya sabes usarla.</p>
     </div>
   </section>
 
   <div class="momentos">
     <section class="momento">
       <h2>Un día cualquiera</h2>
-      <dl class="respuestas">
-        <dt>¿Salgo a pescar?</dt>
+      <dl class="respuestas respuestas-dibujos">
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-ola"></use></svg>¿Salgo a pescar?</dt>
         <dd>Olas, marea y agua del mar, con un consejo para cada día.</dd>
-        <dt>¿Va a llover?</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-lluvia"></use></svg>¿Va a llover?</dt>
         <dd>La lluvia que ya cayó y la que viene en tres días.</dd>
-        <dt>¿Van a cortar la luz o el agua?</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-luz"></use></svg>¿Van a cortar la luz o el agua?</dt>
         <dd>El próximo corte, con su hora y sus sectores.</dd>
-        <dt>¿Qué farmacia está de turno?</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-farmacia"></use></svg>¿Qué farmacia está de turno?</dt>
         <dd>La de hoy, con un botón para llamar.</dd>
-        <dt>¿Quién me ayuda con esto?</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-tienda"></use></svg>¿Quién me ayuda con esto?</dt>
         <dd>Un directorio de negocios de aquí, con su WhatsApp.</dd>
       </dl>
     </section>
     <section class="momento momento-importa">
       <h2>El día que importa</h2>
-      <dl class="respuestas">
-        <dt>Te avisa al celular</dt>
+      <dl class="respuestas respuestas-dibujos">
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-campana"></use></svg>Te avisa al celular</dt>
         <dd>Si activas las alertas, te avisa cuando el mar o la lluvia suben a Precaución o Peligro, o si hay una emergencia.</dd>
-        <dt>Muestra por dónde no pasar</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-prohibido"></use></svg>Muestra por dónde no pasar</dt>
         <dd>Calles inundadas, con lodo o cerradas, con la foto que tomó un vecino.</dd>
-        <dt>Dice a dónde ir</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-lugar"></use></svg>Dice a dónde ir</dt>
         <dd>Los albergues que confirmen las autoridades, con el botón «Cómo llegar».</dd>
-        <dt>Abre sin señal</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-sin-senal"></use></svg>Abre sin señal</dt>
         <dd>Muestra lo último que guardó. Tu reporte espera y sale solo cuando vuelve la red.</dd>
-        <dt>Llama al 911</dt>
+        <dt><svg class="icono" aria-hidden="true"><use href="#i-telefono"></use></svg>Llama al 911</dt>
         <dd>Con un botón grande, a la vista.</dd>
       </dl>
     </section>
@@ -180,6 +226,7 @@
 </main>
 
 <footer class="pie pie-corto">
+  <svg class="borde-olas" aria-hidden="true"><use href="#d-olas"></use></svg>
   <div class="ancho">
     <p class="pie-aviso"><strong>Las alertas de esta página son orientativas.</strong> No reemplazan los avisos oficiales de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.</p>
     <ul class="pie-enlaces">
@@ -187,6 +234,7 @@
     </ul>
   </div>
 </footer>
+</div>
 
 </body>
 </html>

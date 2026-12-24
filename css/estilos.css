@@ -280,11 +280,19 @@ button { font: inherit; }
 
 .portada-botones { display: grid; grid-template-columns: 1.42fr 1fr; gap: 10px; margin-top: 14px; }
 .portada-botones .boton { min-height: 58px; padding-inline: 10px; gap: 8px; box-shadow: 0 14px 30px -16px rgb(2 24 36 / .7); }
-@media (max-width: 374px) { .portada-botones .boton-coral .icono { display: none; } }
+/* En los celulares angostos no caben los dibujos junto al texto */
+@media (max-width: 374px) { .portada-botones .boton-coral .icono, .indicador-etiqueta .icono { display: none; } }
 .ir-a-alertas {
   display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; margin-top: 10px;
   border-radius: 999px; background-color: var(--mar-hondo); color: #fff; font-weight: 700; text-decoration: none;
 }
+
+/* Con una emergencia activa la portada se achica, para que la caja roja se vea sin bajar */
+.en-emergencia .portada { --horizonte: .34; --orilla: .90; min-height: 0; }
+.en-emergencia .portada-reja { grid-template-rows: auto auto; gap: 16px; padding-block: 12px 48px; }
+.en-emergencia .portada-datos { grid-row: 2; }
+.en-emergencia .portada h1 { font-size: clamp(2.125rem, 9.7vw, 4rem); }
+.en-emergencia .lema, .en-emergencia .escena-leyenda, .en-emergencia .ir-a-alertas, .en-emergencia .bote, .en-emergencia .ave { display: none; }
 
 /* La escena: el mar pintado y, encima, cerros, aves y botes */
 .escena { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
@@ -297,7 +305,10 @@ button { font: inherit; }
   background: linear-gradient(var(--cielo-alto) 0%, var(--cielo-medio) calc(var(--horizonte) * 84%), var(--cielo-bajo) calc(var(--horizonte) * 100%),
     var(--mar-hondo) calc(var(--horizonte) * 100%), var(--mar-claro) calc(var(--orilla) * 100%), var(--arena-escena) calc(var(--orilla) * 100%));
 }
-.escena-olas { position: absolute; inset: calc(var(--horizonte) * 100%) 0 calc((1 - var(--orilla)) * 100% - 12px); overflow: hidden; }
+.sol { position: absolute; border-radius: 50%; background: #ffd9a0; box-shadow: 0 0 90px 30px rgb(255 190 120 / .45); transform: translate(-50%, -50%); }
+.sol-luna { background: rgb(255 255 255 / .07); box-shadow: inset 0 var(--fase) #eceee2, 0 0 70px 14px rgb(214 232 240 / .22); }
+/* El mar tapa la parte del sol que ya se hundió */
+.escena-olas { position: absolute; inset: calc(var(--horizonte) * 100%) 0 calc((1 - var(--orilla)) * 100% - 12px); overflow: hidden; background: linear-gradient(var(--mar-hondo), var(--mar-claro)); }
 .escena-olas svg { position: absolute; left: 0; width: 200%; height: 46%; }
 .escena-olas svg:nth-child(1) { top: 8%; height: 95%; fill: var(--mar-claro); opacity: .28; }
 .escena-olas svg:nth-child(2) { top: 38%; height: 75%; fill: var(--mar-claro); opacity: .42; }
@@ -891,11 +902,20 @@ legend { padding: 0; }
 }
 
 /* ===== 18. PRESENTACIÓN (landing.html) ===== */
-.presentacion { padding-block: 40px 46px; }
-.presentacion h1 { max-width: 15em; margin-top: 8px; }
-.presentacion .lema { max-width: 36em; margin-top: 16px; }
-.presentacion .boton { min-height: 58px; margin-top: 24px; padding-inline: 28px; font-size: 1.1875rem; font-weight: 800; }
+.portada.presentacion {
+  --horizonte: .74; --orilla: .93;
+  --cielo-alto: #10305a; --cielo-medio: #574d77; --cielo-bajo: #ff9d62; --mar-hondo: #0d2d42; --mar-claro: #2f7480;
+  --arena-escena: #a58865; --cerro-lejos: #6b4a5c; --cerro-cerca: #1d2a45;
+  align-content: start; min-height: max(760px, 100vh); min-height: max(760px, 100svh); padding-block: 40px 46px;
+}
+.presentacion h1 { max-width: 11em; margin-top: 10px; font-size: clamp(2.5rem, 11.6vw, 5.5rem); }
+.presentacion .lema { max-width: 27em; margin-top: 18px; }
+.presentacion .boton { min-height: 60px; margin-top: 24px; padding-inline: 30px; font-size: 1.1875rem; font-weight: 800; }
+.presentacion .sol { left: 76%; top: calc(var(--horizonte) * 100% - 20px); width: 108px; height: 108px; }
+.presentacion .bote { top: calc(var(--horizonte) * 100% - 18px); left: 66%; transform: scale(.66); }
+.presentacion .bote-coral { top: calc(var(--horizonte) * 100% + 10px); left: 22%; transform: scale(.78); }
 .parrafo { max-width: 36em; font-size: 1.1875rem; }
+.parrafo-grande { max-width: 24em; font-size: clamp(1.5rem, 1.1rem + 1.9vw, 2.375rem); font-weight: 600; line-height: 1.3; letter-spacing: -.02em; text-wrap: pretty; }
 .contacto { max-width: 36em; margin-top: 28px; }
 
 /* Pregunta en negrita y respuesta debajo */
@@ -903,6 +923,13 @@ legend { padding: 0; }
 .respuestas dt { font-size: 1.1875rem; font-weight: 750; line-height: 1.3; }
 .respuestas dd { margin: 3px 0 18px; }
 .respuestas dd:last-child { margin-bottom: 0; }
+
+/* Con un dibujo al lado de cada pregunta */
+.respuestas-dibujos dt, .respuestas-dibujos dd { padding-left: 68px; }
+.respuestas-dibujos dt { position: relative; }
+.respuestas-dibujos dd { min-height: 34px; margin-bottom: 22px; }
+.respuestas-dibujos .icono { position: absolute; left: 0; top: 0; width: 52px; height: 52px; padding: 11px; border-radius: 17px; background: var(--azul); color: #f6ead3; }
+.momento-importa .respuestas-dibujos .icono { background: #fff; color: var(--rojo-oscuro); }
 
 /* Dos mitades de borde a borde: un día cualquiera y el día que importa */
 .momento { padding: 36px 16px 40px; background: var(--arena); }
@@ -917,7 +944,10 @@ legend { padding: 0; }
 .no-reemplaza .boton { min-height: 58px; margin-top: 20px; padding-inline: 28px; font-size: 1.1875rem; font-weight: 800; }
 
 @media (min-width: 760px) {
-  .presentacion { padding-block: 64px 70px; }
+  .portada.presentacion { --horizonte: .75; --orilla: .94; min-height: max(780px, min(100vh, 900px)); padding-block: 64px 70px; }
+  .presentacion .sol { left: 77%; top: calc(var(--horizonte) * 100% - 33px); width: 190px; height: 190px; }
+  .presentacion .bote { left: 87%; transform: scale(.8); }
+  .presentacion .bote-coral { top: calc(var(--horizonte) * 100% + 34px); left: 58%; transform: scale(1.25); }
   .momentos { display: grid; grid-template-columns: 1fr 1fr; }
   /* El texto de cada mitad queda alineado con el resto de la página */
   .momento { padding: 56px 40px 60px max(28px, 100% - 552px); }
@@ -1026,6 +1056,9 @@ legend { padding: 0; }
   .escena-olas svg { animation: deriva 24s linear infinite; }
   .escena-olas svg:nth-child(2) { animation-duration: 16s; animation-direction: reverse; }
   .escena-olas svg:nth-child(3) { animation-duration: 12s; }
+  .presentacion .bote svg { transform-origin: 50% 90%; animation: mecer 5.5s ease-in-out infinite alternate; }
+  .presentacion .bote-coral svg { animation-duration: 4.2s; }
+  @keyframes mecer { from { transform: translateY(-4px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
   @keyframes deriva { to { transform: translateX(-50%); } }
 
   .ave { animation: volar 46s linear infinite; }

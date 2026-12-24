@@ -1457,6 +1457,8 @@
     const e = emergencia(), activa = e.activa === true;
     $("emergencia").hidden = !activa;
     $("menu-emergencia").hidden = !activa;
+    // La portada se achica: con una emergencia, lo primero que se ve es la caja roja
+    document.body.classList.toggle("en-emergencia", activa);
     if (!activa) return;
     $("emergencia-titulo").textContent = e.titulo || "Hay una emergencia en Puerto López";
     $("emergencia-mensaje").textContent = e.mensaje || "Sigue las indicaciones de las autoridades.";

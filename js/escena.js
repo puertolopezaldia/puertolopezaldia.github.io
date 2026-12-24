@@ -15,9 +15,10 @@
    4. Las olas, para que los botes se muevan con ellas
    5. Arranque, pausas y ahorro de batería
 
-  Es solo un adorno: si el celular no puede dibujarla, queda un fondo de color y
-  la página funciona igual. Se detiene sola cuando no se ve, cuando la persona
-  pidió menos movimiento y cuando el celular va lento.
+  Es solo un adorno. Antes de empezar se mide qué tan rápido pinta el celular: si
+  le cuesta, se dibuja con menos detalle, y si no puede, queda el mar sencillo de
+  css/estilos.css, que casi no gasta. Se detiene sola cuando no se ve y cuando la
+  persona pidió menos movimiento.
 */
 window.Escena = (function () {
   "use strict";
@@ -237,6 +238,7 @@ window.Escena = (function () {
     // detrás de las letras nada brilla demasiado, para que siempre se puedan leer
     float brillo = dot(col, vec3(.2126, .7152, .0722));
     float velo = smoothstep(TX.x + .12, TX.x, p.x) * smoothstep(TX.y - .05, TX.y, p.y);
+    if (FASE != 0.) velo *= smoothstep(AS.z, AS.z * 2.4, length(p - AS.xy));   // a la luna no se la apaga
     if (brillo > .28) col *= mix(1., (.28 + .115 * (1. - exp((.28 - brillo) / .115))) / brillo, velo);
     // el grano evita que se vean franjas en los degradados
     col += (azar(gl_FragCoord.xy * .37 + fract(T)) - .5) * .012;
@@ -324,10 +326,10 @@ window.Escena = (function () {
 
   const CAMARA = 4.2;
   const TOPE_DE_PUNTOS = matchMedia("(pointer: coarse)").matches ? 460000 : 950000;
-  const MIRA = 266;                    // hacia dónde se mira: casi al oeste
+  const MIRA = 252;                    // hacia dónde se mira: al oeste, un poco hacia el sur
   let gl = null, lienzo = null, marco = null, lugar = {}, botes = [];
-  let pedido = 0, visible = true, quieto = false, inicio = 0, ultimo = 0, reloj = 0;
-  let medidas = [], detalle = 1, tam = [0, 0], modo = null;
+  let pedido = 0, visible = true, quieto = false, sencillo = false, ultimo = 0, reloj = 0;
+  let medidas = [], medirDesde = 0, detalle = 1, tam = [0, 0], modo = null;
   // Lo que se quiere mostrar y lo que se está mostrando: se pasa de uno a otro poco a poco
   let meta = null, actual = null;
 
@@ -368,14 +370,18 @@ window.Escena = (function () {
     const ancho = Math.max(2, Math.round(caja.width * escala)), alto = Math.max(2, Math.round(caja.height * escala));
     // Con más puntos, un celular sencillo se calienta. Una computadora aguanta el doble.
     const freno = Math.min(1, Math.sqrt(TOPE_DE_PUNTOS * detalle / (ancho * alto)));
-    lienzo.width = Math.round(ancho * freno);
-    lienzo.height = Math.round(alto * freno);
+    if (!sencillo) {
+      lienzo.width = Math.round(ancho * freno);
+      lienzo.height = Math.round(alto * freno);
+    }
     tam = [caja.width, caja.height];
     horizonte = 1 - (parseFloat(estilo.getPropertyValue("--horizonte")) || .5);
     orilla = horizonte - (1 - (parseFloat(estilo.getPropertyValue("--orilla")) || .8));
     zoom = Math.max(.75, (caja.width / caja.height) * .62);
     medirLetras();
-    if (gl) gl.viewport(0, 0, lienzo.width, lienzo.height);
+    if (!gl) return;
+    gl.viewport(0, 0, lienzo.width, lienzo.height);
+    if (actual) pintar(reloj);                               // al cambiar de tamaño el dibujo se borra: se repone enseguida
   }
 
   function medirLetras() {
@@ -409,7 +415,7 @@ window.Escena = (function () {
     } else if (a.luna.altura > -1) {
       // Siempre a la derecha y no muy arriba, para que no quede detrás de las letras
       const x = aspecto * .30 + enPantalla(a.luna)[0] * .16;
-      const y = .035 + .125 * Math.sqrt(limitar(a.luna.altura, 0, 90) / 90);
+      const y = .036 + .080 * Math.sqrt(limitar(a.luna.altura, 0, 90) / 90);
       const luz = .25 + .75 * a.iluminada;
       astro = [x, y, .033, luz * .80 * (1 - nubes * .66) * limitar((a.luna.altura + 1) / 6, 0, 1)];
       fase = (a.creciente ? 1 : -1) * Math.max(.02, a.iluminada);
@@ -481,24 +487,58 @@ window.Escena = (function () {
     ultimo = ahora;
     reloj += Math.min(paso, 100) / 1000;
     acercar(Math.min(1, paso / 900));
-    if (gl) { pintar(reloj); marco.classList.add("con-mar"); }
     moverBotes(reloj);
-    vigilar(paso);
+    if (!gl) return;
+    pintar(reloj);
+    marco.classList.add("con-mar");
+    if (ahora > medirDesde) vigilar(paso);
   }
 
-  // Si el celular no alcanza a dibujar, primero se baja el detalle y después se deja quieta
+  // Antes de empezar: cuánto demora en pintar una franja del mar, que es lo que da más trabajo.
+  // Leer un punto obliga a la tarjeta gráfica a terminar, y así se sabe el tiempo de verdad.
+  function probarFuerza() {
+    const franja = Math.max(1, Math.round(lienzo.height / 6)), punto = new Uint8Array(4);
+    const demora = (y, alto) => {
+      const antes = performance.now();
+      gl.scissor(0, y, lienzo.width, alto);
+      pintar(reloj);
+      gl.readPixels(0, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, punto);
+      return performance.now() - antes;
+    };
+    const mar = Math.max(0, Math.round(lienzo.height * horizonte) - franja);
+    gl.enable(gl.SCISSOR_TEST);
+    demora(mar, 2);                                          // la primera vez siempre tarda más: no cuenta
+    const cuadro = Math.min(demora(mar, franja), demora(mar, franja)) * 6;
+    gl.disable(gl.SCISSOR_TEST);
+    if (cuadro > 40) return marSencillo();
+    detalle = limitar(12 / cuadro, .5, 1);                   // 12 milésimas dejan tiempo de sobra para deslizar la página
+    if (detalle < 1) medir();
+  }
+
+  // Y mientras se ve: si el celular se calienta y va lento, se baja el detalle
   function vigilar(paso) {
-    if (paso > 400) return;                                  // venía de una pausa
     medidas.push(paso);
     if (medidas.length < 24) return;
-    const media = medidas.slice(4).sort((a, b) => a - b)[10];
+    const media = medidas.sort((a, b) => a - b)[12];
     medidas = [];
     if (media < 58) return;
-    if (detalle > .45) { detalle *= .72; medir(); } else { quieto = true; marco.classList.add("escena-quieta"); }
+    if (detalle > .5) { detalle *= .7; medir(); } else marSencillo();
+  }
+
+  // El celular no puede con el mar pintado: queda el de css/estilos.css, que también se mueve
+  function marSencillo() {
+    sencillo = true;
+    gl = null;
+    marco.classList.remove("con-mar");
+    lienzo.width = lienzo.height = 1;
   }
 
   function seguir() {
-    if (!pedido && puedeMoverse() && meta) { ultimo = performance.now(); medidas = []; pedido = requestAnimationFrame(cuadro); }
+    if (pedido || !puedeMoverse() || !meta) return;
+    ultimo = performance.now();
+    medirDesde = ultimo + 2500;                              // al principio la página todavía está cargando lo demás
+    medidas = [];
+    pedido = requestAnimationFrame(cuadro);
   }
 
   // Dibuja una sola vez, sin movimiento
@@ -507,6 +547,15 @@ window.Escena = (function () {
     actual = { ...meta };
     if (gl) { pintar(reloj || 7.3); marco.classList.add("con-mar"); }
     moverBotes(reloj || 7.3);
+  }
+
+  // El sol o la luna del mar sencillo. La luna lleva la parte iluminada que tiene hoy.
+  function ponerSol() {
+    const el = marco.querySelector(".sol"), [x, y, radio] = meta.astro, [ancho, alto] = tam, d = 2 * radio * alto;
+    el.hidden = !radio || meta.ambiente[0] > .7;
+    el.classList.toggle("sol-luna", meta.fase !== 0);
+    Object.assign(el.style, { left: (x * alto + ancho / 2).toFixed(1) + "px", top: ((1 - horizonte - y) * alto).toFixed(1) + "px", width: d.toFixed(1) + "px", height: d.toFixed(1) + "px" });
+    el.style.setProperty("--fase", (-meta.fase * d).toFixed(1) + "px");
   }
 
   /*
@@ -536,6 +585,7 @@ window.Escena = (function () {
     marco.classList.toggle("sin-botes", !!datos.peligro);
     marco.dataset.momento = meta.noche ? "noche" : meta.alto < 12 ? "tarde" : "dia";
     medirLetras();
+    ponerSol();
     if (!actual) actual = { ...meta };
     if (quieto) fija(); else seguir();
   }
@@ -550,14 +600,18 @@ window.Escena = (function () {
     quieto = calma.matches || ahorro;
     medir();
     if (modo) mostrar(modo);
-    const empezar = () => preparar().then(() => { if (quieto) fija(); else seguir(); }, (error) => console.warn("La portada queda sin mar animado:", error));
+    const empezar = () => preparar().then(() => {
+      if (gl && !quieto && actual) probarFuerza();
+      medirDesde = performance.now() + 2500;
+      if (quieto) fija(); else seguir();
+    }, (error) => console.warn("La portada queda con el mar sencillo:", error));
     // Primero los datos, después el adorno
     if (window.requestIdleCallback) requestIdleCallback(empezar, { timeout: 1500 }); else setTimeout(empezar, 300);
     new ResizeObserver(() => {
       const c = marco.getBoundingClientRect();
       if (Math.abs(c.width - tam[0]) < 1 && Math.abs(c.height - tam[1]) < 1) return;
       medir();
-      if (modo) meta = calcularMeta(modo);
+      if (modo) { meta = calcularMeta(modo); ponerSol(); }
       if (quieto) fija();
     }).observe(marco);
     new IntersectionObserver(([f]) => { visible = f.isIntersecting; seguir(); }).observe(marco);
