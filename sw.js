@@ -15,11 +15,11 @@
 
   Si solo cambias el contenido de un archivo, no toques nada aquí.
   Si agregas, borras o renombras un archivo de la página, corrige las listas
-  BASICOS o EXTRAS y sube el número de VERSION: "plad-v2", "plad-v3"...
+  BASICOS o EXTRAS y sube el número de VERSION: "plad-v3", "plad-v4"...
 */
 "use strict";
 
-const VERSION = "plad-v1";
+const VERSION = "plad-v2";
 const MOSAICOS = "plad-mosaicos";
 const MAXIMO_MOSAICOS = 500;
 const ESPERA = 4000;                 // milisegundos que se espera a la red cuando ya hay una copia
@@ -28,7 +28,7 @@ const ESPERA = 4000;                 // milisegundos que se espera a la red cuan
 const BASICOS = ["./", "css/estilos.css", "js/config.js", "js/niveles.js", "js/ayudas.js", "js/app.js"];
 // Si alguno de estos falla, la página funciona igual
 const EXTRAS = [
-  "datos.json", "manifest.webmanifest", "icon.svg", "icono-192.png", "fuentes/figtree.woff2",
+  "js/escena.js", "js/figuras.js", "datos.json", "calles.json", "manifest.webmanifest", "icon.svg", "icono-192.png", "fuentes/figtree.woff2",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
 ];
 

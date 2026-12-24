@@ -3,14 +3,14 @@
 
   Índice:
    1. Datos manuales (datos.json)
-   2. Cabecera: niveles y hora de actualización
+   2. Portada: niveles, hora de actualización y el mar en movimiento
    3. Gráfico de 72 horas
    4. El mar
    5. El clima
    6. Mapa y ríos
    7. Dónde se guardan los reportes (Supabase o este celular)
    8. Reportes: lista, mapa y votos
-   9. Formulario para reportar
+   9. Reportar una calle, paso a paso
   10. Fotos
   11. Reportes que esperan señal
   12. Emergencia
@@ -20,8 +20,9 @@
   16. Alertas en este celular
   17. Arranque
 
-  Las funciones cortas que se repiten (crear, pedir, fechas...) están en js/ayudas.js
-  y la regla de niveles en js/niveles.js.
+  Las funciones cortas que se repiten (crear, pedir, fechas...) están en js/ayudas.js,
+  la regla de niveles en js/niveles.js, el mar de la portada en js/escena.js y los
+  dibujos de la ola y los baldes en js/figuras.js.
 
   REGLA DE SEGURIDAD: todo texto que venga de vecinos, de datos.json o de una
   API se pone con crear() o con textContent. Nunca uses innerHTML con esos datos.
@@ -51,7 +52,7 @@
 
   // Funciones pequeñas que se comparten con el panel: están en js/ayudas.js
   const {
-    $, crear, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
+    $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
     caja, pedir, traer, idNuevo, GRAVEDAD, VOTOS_PARA_OCULTAR,
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
     sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto, numero, metros, milimetros, grados,
@@ -95,7 +96,7 @@
     return malos;
   }
 
-  /* ========== 2. CABECERA ========== */
+  /* ========== 2. PORTADA ========== */
 
   const URL_MAR_EXTRA = "https://marine-api.open-meteo.com/v1/marine" +
     "?latitude=" + C.PUNTO_MAR.lat + "&longitude=" + C.PUNTO_MAR.lon +
@@ -158,6 +159,7 @@
     }
 
     const texto = $("estado-datos");
+    texto.classList.toggle("al-dia", partes.every((p) => p && p.datos && !p.viejo));
     const conDatos = partes.filter((p) => p && p.datos);
     if (cargando && !conDatos.length) { texto.textContent = "Buscando los datos de hoy…"; return; }
     if (!conDatos.length) { texto.textContent = "No pudimos cargar el mar ni el clima. Revisa tu señal."; return; }
@@ -170,6 +172,22 @@
     else if (cargando) texto.textContent = "Buscando los datos de hoy…";     // llegó una mitad y la otra viene en camino
     else if (conDatos.length < partes.length) texto.textContent = "Falta una parte de los datos. Lo demás es de hoy a las " + hora;
     else texto.textContent = "Actualizado hoy a las " + hora;
+  }
+
+  // Le pasa a js/escena.js la hora, las olas y el cielo de verdad. Lo que no se sabe va en null.
+  function pintarEscena() {
+    const fresco = (parte) => (parte && !parte.viejo && parte.datos && parte.datos.current) || {};
+    const m = fresco(estado.mar), c = fresco(estado.clima);
+    const olas = estado.mar && estado.mar.datos && estado.mar.datos.hourly;
+    // Con datos guardados se usa la ola que estaba prevista para esta hora
+    const guardada = olas ? (olas.wave_height || [])[N.indiceAhora(olas.time, textoFechaHora(ahora()))] : null;
+    const altura = esNumero(m.wave_height) ? m.wave_height : esNumero(guardada) ? guardada : null;
+    const o = (v) => (esNumero(v) ? v : null);
+    window.Escena.mostrar({ ms: Date.now(), ola: altura, periodo: o(m.wave_period), direccion: o(m.wave_direction), codigo: o(c.weather_code), peligro: nivelMar().nivel === 3 });
+    const leyenda = $("escena-leyenda");
+    leyenda.hidden = !esNumero(m.wave_height);
+    if (!leyenda.hidden) leyenda.replaceChildren("Así están las olas ahora: " + metros(N.redondearOla(m.wave_height)),
+      crear("span", null, esNumero(m.wave_period) ? ", una cada " + numero(m.wave_period) + " segundos" : ""));
   }
 
   /* ========== 3. GRÁFICO DE 72 HORAS ========== */
@@ -187,6 +205,7 @@
       peligro   { valor, texto } para la línea punteada
       ahora     hora actual, "2026-12-24T07:10"
       columnas  títulos de la tabla
+      alElegir  lo que se hace al tocar una barra: recibe el punto y el nombre de la hora
   */
   function dibujarGrafico(g) {
     const valores = g.puntos.map((p) => p.valor).filter(esNumero);
@@ -221,6 +240,7 @@
       lectura.replaceChildren(
         crear("span", null, (i === actual ? "Ahora" : nombreHora(p.hora)) + ": " + (esNumero(p.valor) ? p.texto : "sin datos")),
         textoNivel(p.nivel));
+      g.alElegir(p, i === actual ? "Ahora" : nombreHora(p.hora));
     }
 
     const area = crear("div", {
@@ -333,7 +353,7 @@
     aviso.hidden = !!datos;
     aviso.textContent = "No pudimos cargar los datos del mar. Revisa tu señal y consulta el aviso del INOCAR.";
     if (!datos) {
-      $("mar-fichas").replaceChildren(); $("mar-dias").replaceChildren(); $("grafico-olas").hidden = true;
+      $("mar-fichas").replaceChildren(); $("mar-dias").replaceChildren(); $("grafico-olas").hidden = $("figura-ola").hidden = true;
       return;
     }
 
@@ -354,11 +374,14 @@
       fichaMarea()
     ].filter(Boolean));
 
+    const olas = [...olaDe.values()].filter(esNumero), tope = olas.length ? Math.max(...olas) : 0;
+    $("figura-ola").hidden = !olas.length || !window.Figuras;
     dibujarGrafico({
       caja: $("grafico-olas"),
       titulo: "Altura de las olas, tres días",
-      ayuda: "Toca una barra para ver la hora.",
+      ayuda: "Pasa el dedo por las barras: la ola de arriba cambia con la hora.",
       ahora: hora,
+      alElegir: (p, cuando) => window.Figuras && window.Figuras.mostrarOla($("figura-ola"), { cuando, altura: p.valor, periodo: actual.wave_period, peligro: u.ola_peligro, tope }),
       peligro: { valor: u.ola_peligro, texto: metros(u.ola_peligro) },
       columnas: ["Hora", "Olas", "Nivel"],
       puntos: horasDelGrafico().map((t) => {
@@ -400,7 +423,7 @@
     aviso.textContent = "No pudimos cargar el clima. Revisa tu señal.";
     if (!datos) {
       $("clima-fichas").replaceChildren(); $("clima-dias").replaceChildren();
-      $("grafico-lluvia").hidden = true; $("suelo-cargado").hidden = true;
+      $("grafico-lluvia").hidden = $("figura-lluvia").hidden = $("suelo-cargado").hidden = true;
       return;
     }
 
@@ -423,11 +446,14 @@
 
     // Cada barra suma la lluvia de las 24 horas anteriores, porque así se mide el peligro
     const indiceDe = new Map((h.time || []).map((t, i) => [t, i]));
+    const sumas = horasDelGrafico().map((t) => (indiceDe.has(t) ? N.lluvia24h(h.precipitation, indiceDe.get(t)) : null)).filter(esNumero);
+    $("figura-lluvia").hidden = !sumas.length || !window.Figuras;
     dibujarGrafico({
       caja: $("grafico-lluvia"),
       titulo: "Lluvia acumulada en 24 horas, tres días",
-      ayuda: "Cada barra suma lo que llovió en las 24 horas anteriores. Toca una para ver la hora.",
+      ayuda: "Cada barra suma lo que llovió en las 24 horas anteriores. Pasa el dedo por ellas: los baldes cambian.",
       ahora: hora,
+      alElegir: (p, cuando) => window.Figuras && window.Figuras.mostrarBaldes($("figura-lluvia"), { cuando, mm: p.valor, tope: Math.max(0, ...sumas), precaucion: u.lluvia24h_precaucion, peligro: u.lluvia24h_peligro }),
       peligro: { valor: u.lluvia24h_peligro, texto: milimetros(u.lluvia24h_peligro) },
       columnas: ["Hora", "En esa hora", "En 24 horas", "Nivel"],
       puntos: horasDelGrafico().map((t) => {
@@ -521,11 +547,28 @@
     }
     mapa.on("click", (e) => ponerLugar(e.latlng.lat, e.latlng.lng));
     mapa.on("popupopen popupclose", (e) => lienzo.classList.toggle("con-ventana", e.type === "popupopen"));
-    if (lugar) ponerLugar(lugar.lat, lugar.lon);
+    // Con el teclado: las flechas mueven el mapa y Enter marca el centro
+    lienzo.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === lienzo) { const c = mapa.getCenter(); ponerLugar(c.lat, c.lng); } });
+    // El mapa cambia de tamaño al mudarse a la ventana de reportar, y al girar el celular
+    new ResizeObserver(() => { mapa.invalidateSize({ animate: false }); if (abierta()) centrarPin(); }).observe(lienzo);
+    if (lugar) ponerLugar(lugar.lat, lugar.lon); else if (abierta()) acercarAlPueblo();
+    pintarGuia();
     irAlPunto();
+    acercarAlVerlo();
     pintarAlbergues();
     pintarMarcas();
     cargarRios();
+  }
+
+  // Al aparecer en la pantalla, el mapa se acerca al pueblo: de lejos no se ven las calles
+  // y nadie adivina que se pueden tocar. Si la persona ya lo movió, no se le cambia.
+  function acercarAlVerlo() {
+    const inicio = mapa.getCenter(), vigiaMapa = new IntersectionObserver(([f]) => {
+      if (!f.isIntersecting) return;
+      vigiaMapa.disconnect();
+      if (!lugar && !abierta() && mapa.getZoom() === C.ZOOM && mapa.getCenter().distanceTo(inicio) < 200) mapa.setView(inicio, C.ZOOM_CALLES);
+    }, { threshold: .55 });
+    vigiaMapa.observe($("lienzo"));
   }
 
   // El panel abre el mapa en un punto con ./?lat=-1.55&lon=-80.81#mapa
@@ -747,6 +790,8 @@
   /* ========== 8. REPORTES: LISTA, MAPA Y VOTOS ========== */
 
   const EN_LISTA = 8;                 // cuántos se ven antes de tocar "Ver los demás"
+  const RECIENTE = 3 * 60 * 60 * 1000;  // los de menos de tres horas laten en el mapa
+  const DIBUJO_DE = { Inundada: "inundada", Desborde: "desborde", Lodo: "lodo", "Socavón": "socavon", "Poste o árbol caído": "caido", Alcantarilla: "alcantarilla" };
   const marcas = new Map();           // id del reporte → su círculo en el mapa
   const votados = caja.leer("votos") || {};   // id del reporte → qué votó este celular
   let verTodos = false;
@@ -785,7 +830,7 @@
     const visibles = verTodos ? lista : lista.slice(0, EN_LISTA);
     $("reportes-lista").replaceChildren(...(lista.length
       ? visibles.map(filaReporte)
-      : [$("reportes-aviso").hidden && crear("li", { class: "vacio" }, "No hay calles reportadas en los últimos 7 días.")].filter(Boolean)));
+      : [$("reportes-aviso").hidden && crear("li", { class: "vacio" }, dibujo("d-calle", "vacio-dibujo"), "No hay calles reportadas en los últimos 7 días.")].filter(Boolean)));
     $("reportes-mas").hidden = visibles.length === lista.length;
     $("reportes-mas").textContent = "Ver los otros " + (lista.length - visibles.length);
     pintarMarcas();
@@ -797,12 +842,12 @@
 
   function filaReporte(r) {
     const mini = fotoMini(r);
-    return crear("li", { class: "reporte" },
+    return crear("li", { class: "reporte", "data-gravedad": r.gravedad },
       crear("button", { type: "button", class: "reporte-abrir", onclick: () => abrirReporte(r) },
-        bola(r.gravedad),
+        crear("span", { class: "reporte-icono" }, icono(DIBUJO_DE[r.tipo] || "otro")),
         crear("span", { class: "reporte-texto" },
           crear("strong", null, r.tipo + ": " + r.calle),
-          crear("span", { class: "reporte-gravedad" }, GRAVEDAD[r.gravedad].texto),
+          crear("span", { class: "reporte-gravedad" }, bola(r.gravedad), GRAVEDAD[r.gravedad].texto),
           crear("span", { class: "reporte-cuando", "data-cuando": r.id }, mayuscula(cuandoYCuantos(r)))),
         // Si la miniatura no existe, se quita y no queda un cuadro roto
         mini && crear("img", { class: "reporte-mini", src: mini, alt: "", loading: "lazy", width: "72", height: "72", onerror: (e) => e.target.remove() })),
@@ -829,6 +874,9 @@
     marcas.clear();
     // De la más leve a la más grave, para que las rojas queden encima
     for (const r of [...estado.reportes].sort((a, b) => a.gravedad - b.gravedad)) {
+      if (Date.now() - new Date(r.creado) < RECIENTE) window.L.circleMarker([r.lat, r.lon], {
+        radius: 20, stroke: false, fillColor: GRAVEDAD[r.gravedad].color, fillOpacity: .5, interactive: false, className: "marca-pulso"
+      }).addTo(capas.reportes);
       const marca = window.L.circleMarker([r.lat, r.lon], {
         radius: 11, color: "#fff", weight: 3, fillColor: GRAVEDAD[r.gravedad].color, fillOpacity: 1,
         bubblingMouseEvents: false, className: "marca-reporte"
@@ -884,14 +932,23 @@
     }
   }
 
-  /* ========== 9. FORMULARIO PARA REPORTAR ========== */
+  /* ========== 9. REPORTAR UNA CALLE, PASO A PASO ========== */
+  /*
+    Hay dos maneras de empezar:
+      - tocar una calle en el mapa de la página: cae el pin y sale "Reportar esta calle"
+      - tocar el botón "Reportar una calle": se abre la ventana y el primer paso es el mapa
+    La ventana hace una pregunta por pantalla. El mapa es uno solo: se muda a la
+    ventana al abrirla y vuelve a la página al cerrarla.
+  */
 
-  const formulario = $("reportar");
+  const formulario = $("reportar"), ventana = $("reportar-ventana"), campos = formulario.elements;
   const LUGAR_VACIO = "Toca el mapa para marcar el lugar.";
   const ESPERA_ENTRE_ENVIOS = 60;     // segundos
-  let lugar = null, pin = null, fotoLista = null;
+  const ULTIMO_PASO = 5;
+  let lugar = null, pin = null, fotoLista = null, paso = 1, ultimoEnviado = null;
 
   const enLaZona = (lat, lon) => lat >= C.ZONA.sur && lat <= C.ZONA.norte && lon >= C.ZONA.oeste && lon <= C.ZONA.este;
+  const calleEscrita = () => campos.calle.value.trim().replace(/\s+/g, " ");
 
   function mostrarError(campo, texto) {
     const el = $("error-" + campo);
@@ -899,10 +956,29 @@
     el.hidden = !texto;
   }
 
+  // Lo que falta en cada paso: [campo, mensaje, dónde poner el cursor]. Si no falta nada, null.
+  function loQueFalta(n) {
+    if (n === 1 && !lugar) return ["lugar", "Falta marcar el lugar en el mapa.", $("usar-ubicacion")];
+    if (n === 2 && calleEscrita().length < 3) return ["calle", "Escribe la calle o una referencia.", campos.calle];
+    if (n === 3 && !campos.tipo.value) return ["tipo", "Elige qué pasa.", campos.tipo[0]];
+    if (n === 4 && !campos.gravedad.value) return ["gravedad", "Elige si se puede pasar.", campos.gravedad[0]];
+    return null;
+  }
+
+  // El botón "Siguiente" se pinta de coral cuando ya está todo lo de ese paso
+  const pintarSiguiente = () => formulario.classList.toggle("falta", !!loQueFalta(paso));
+
+  function reclamar([campo, texto, donde]) {
+    mostrarError(campo, texto);
+    donde.focus();
+  }
+
   // Apenas se corrige un dato, se borra su mensaje en rojo
   function corregir({ target: campo }) {
-    if (campo.name === "tipo" || campo.name === "gravedad" || (campo.name === "calle" && campo.value.trim().length >= 3)) mostrarError(campo.name);
-    if ($("mensaje-reporte").dataset.tipo === "mal" && !formulario.querySelector(".error:not([hidden])")) decir("mensaje-reporte");
+    if (campo.name === "tipo" || campo.name === "gravedad" || (campo.name === "calle" && calleEscrita().length >= 3)) mostrarError(campo.name);
+    if ($("mensaje-reporte").dataset.tipo === "mal") decir("mensaje-reporte");
+    if (campo.name === "calle") marcarCercana();
+    pintarSiguiente();
   }
 
   // Segundos que faltan para poder enviar otra vez desde este celular
@@ -911,26 +987,210 @@
     return pasaron >= 0 && pasaron < ESPERA_ENTRE_ENVIOS ? Math.ceil(ESPERA_ENTRE_ENVIOS - pasaron) : 0;
   }
 
-  function ponerLugar(lat, lon, centrar) {
+  /* ----- La ventana y sus pasos ----- */
+
+  // n es 1, 2, 3, 4, 5 o "fin"
+  function irAPaso(n) {
+    formulario.classList.toggle("hacia-atras", n < paso);
+    paso = n;
+    formulario.dataset.paso = n;
+    for (const el of formulario.querySelectorAll(".paso")) el.hidden = Number(el.dataset.paso) !== n;
+    const fin = n === "fin";
+    $("paso-final").hidden = $("ver-en-el-mapa").hidden = !fin;
+    $("paso-siguiente").hidden = fin || n === ULTIMO_PASO;
+    $("enviar-reporte").hidden = n !== ULTIMO_PASO;
+    $("paso-atras").disabled = fin || n === 1;
+    $("paso-cual").textContent = fin ? "Listo" : "Paso " + n + " de " + ULTIMO_PASO;
+    [...$("avance").children].forEach((el, i) => el.classList.toggle("hecho", fin || i < n));
+    $("reportar-cuerpo").scrollTop = 0;
+    pintarSiguiente();
+    if (n === 2) pintarCercanas();
+    if (n === ULTIMO_PASO) $("resumen").textContent = campos.tipo.value + ". " + GRAVEDAD[campos.gravedad.value].texto + ". " + calleEscrita();
+    pintarGuia();
+    // Quien usa lector de pantalla oye la pregunta nueva. En una computadora, el cursor va directo a escribir.
+    const titulo = formulario.querySelector(".paso:not([hidden]) .paso-titulo");
+    if (fin) $("ver-en-el-mapa").focus();
+    else if (n === 2 && matchMedia("(pointer: fine)").matches) campos.calle.focus();
+    else titulo.focus({ preventScroll: true });
+  }
+
+  function pasoSiguiente() {
+    const falta = loQueFalta(paso);
+    if (falta) reclamar(falta); else irAPaso(paso + 1);
+  }
+
+  function mudarMapa(destino) {
+    const cajaMapa = $("mapa-caja");
+    if (cajaMapa.parentElement === destino) return;
+    if (mapa) mapa.closePopup();
+    destino.prepend(cajaMapa);
+    if (mapa) mapa.invalidateSize({ animate: false });
+  }
+
+  // Los celulares viejos no conocen <dialog>: ahí la ventana se muestra igual, solo con los estilos
+  const abierta = () => ventana.hasAttribute("open");
+  function abrirVentana() {
+    if (abierta()) return;
+    if (paso === "fin") paso = 1;
+    decir("mensaje-reporte");
+    $("ficha-lugar").hidden = true;
+    mudarMapa($("mapa-reportar"));
+    if (ventana.showModal) ventana.showModal(); else ventana.setAttribute("open", "");
+    // El botón "atrás" del celular cierra la ventana en lugar de salir de la página
+    history.scrollRestoration = "manual";
+    history.pushState({ reportando: true }, "");
+    irAPaso(paso === 1 && lugar ? 2 : paso);
+    if (!lugar) acercarAlPueblo(); else centrarPin();
+    actualizarFlotante();
+  }
+
+  // Se cierra con la equis, con Escape o con el botón "atrás" del celular. Lo escrito no se pierde.
+  let alCerrar = null;
+  function cerrarVentana(despues) {
+    if (!abierta()) return;
+    alCerrar = despues || null;
+    if (history.state && history.state.reportando) history.back(); else terminarDeCerrar();     // sigue en "popstate"
+  }
+  function terminarDeCerrar() {
+    if (!abierta()) return;
+    if (ventana.close) ventana.close(); else ventana.removeAttribute("open");
+    history.scrollRestoration = "auto";
+    if (paso === "fin") { paso = 1; decir("mensaje-reporte"); }
+    mudarMapa($("mapa-casa"));
+    if (lugar) mostrarFichaLugar();
+    pintarGuia();
+    actualizarFlotante();
+    if (alCerrar) requestAnimationFrame(alCerrar);
+    alCerrar = null;
+  }
+
+  // Después de enviar: el mapa se acerca al reporte nuevo y lo abre
+  function verEnElMapa() {
+    const id = ultimoEnviado;
+    cerrarVentana(() => {
+      const nuevo = estado.reportes.find((r) => r.id === id);
+      if (nuevo) abrirReporte(nuevo); else $("calles").scrollIntoView({ block: "start" });
+    });
+  }
+
+  /* ----- El lugar ----- */
+
+  // Un mapa muy alejado no sirve para tocar una calle: se acerca al centro del pueblo
+  const CERCA = 16;
+  function acercarAlPueblo() {
+    if (!mapa) return;
+    mapa.invalidateSize({ animate: false });
+    if (mapa.getZoom() < CERCA) mapa.setView([C.CENTRO.lat, C.CENTRO.lon], CERCA, { animate: false });
+  }
+  function centrarPin() {
+    if (mapa && lugar) mapa.setView([lugar.lat, lugar.lon], Math.max(mapa.getZoom(), CERCA), { animate: false });
+  }
+
+  function dibujoDelPin() {
+    const pieza = (nombre, atributos) => {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", nombre);
+      for (const [clave, valor] of Object.entries(atributos)) el.setAttribute(clave, valor);
+      return el;
+    };
+    const gota = pieza("svg", { viewBox: "0 0 34 46" });
+    gota.append(pieza("path", { d: "M17 45S33 28 33 17A16 16 0 0 0 1 17c0 11 16 28 16 28z" }), pieza("circle", { cx: 17, cy: 17, r: 6 }));
+    return gota;
+  }
+
+  function ponerLugar(lat, lon) {
     if (!enLaZona(lat, lon)) {
-      mostrarError("lugar", "Ese punto está fuera de la zona de Puerto López. Toca otro lugar del mapa.");
+      const texto = "Ese punto está fuera de la zona de Puerto López. Toca otro lugar del mapa.";
+      if (abierta()) mostrarError("lugar", texto); else avisar(texto, "mal");
       return;
     }
     mostrarError("lugar");
     lugar = { lat: +lat.toFixed(5), lon: +lon.toFixed(5) };
     $("lugar-texto").textContent = "Lugar marcado. Si te equivocaste, toca otra vez el mapa.";
-    if (!mapa) return;
-    if (pin) pin.remove();
-    const gota = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    gota.setAttribute("viewBox", "0 0 34 46");
-    const forma = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    forma.setAttribute("d", "M17 45S33 28 33 17A16 16 0 0 0 1 17c0 11 16 28 16 28z");
-    gota.append(forma);
-    pin = window.L.marker([lat, lon], {
-      icon: window.L.divIcon({ className: "pin", html: gota, iconSize: [34, 46], iconAnchor: [17, 45] }),
-      interactive: false, keyboard: false, zIndexOffset: 1000
-    }).addTo(mapa);
-    if (centrar) mapa.setView([lat, lon], Math.max(mapa.getZoom(), 16));
+    pintarSiguiente();
+    pintarGuia();
+    buscarCercanas();
+    if (mapa) {
+      if (pin) pin.remove();
+      pin = window.L.marker([lat, lon], {
+        icon: window.L.divIcon({ className: "pin", html: dibujoDelPin(), iconSize: [34, 46], iconAnchor: [17, 45] }),
+        interactive: false, keyboard: false, zIndexOffset: 1000
+      }).addTo(mapa);
+    }
+    if (!abierta()) mostrarFichaLugar();
+    // De lejos no se distinguen las calles: el mapa se acerca para confirmar que es ahí
+    if (mapa && mapa.getZoom() < CERCA) mapa.setView(sinTapar(CERCA + 1), CERCA + 1);
+    else if (mapa) mapa.panTo(sinTapar(mapa.getZoom()));
+  }
+  // El centro que hay que darle al mapa para que el pin quede donde no lo tapa la tarjeta
+  function sinTapar(zoom) {
+    const tapado = $("ficha-lugar").hidden ? 0 : $("ficha-lugar").offsetHeight / 2;
+    return mapa.unproject(mapa.project([lugar.lat, lugar.lon], zoom).add([0, tapado]), zoom);
+  }
+
+  function quitarLugar() {
+    lugar = null;
+    if (pin) { pin.remove(); pin = null; }
+    cercanas = [];
+    $("lugar-texto").textContent = LUGAR_VACIO;
+    $("ficha-lugar").hidden = true;
+    pintarSiguiente();
+    pintarGuia();
+    actualizarFlotante();
+  }
+
+  // La tarjeta que sale sobre el mapa de la página
+  function mostrarFichaLugar() {
+    $("ficha-lugar").hidden = false;
+    $("ficha-lugar-titulo").textContent = cercanas.length ? "Cerca de " + cercanas[0] : "Marcaste este lugar";
+    actualizarFlotante();
+  }
+
+  // "Toca cualquier calle" se ve mientras no haya un lugar marcado. El dedo, solo hasta
+  // que la persona lo hace por primera vez en este celular: después ya sabe.
+  function pintarGuia() {
+    if (lugar) caja.guardar("ya_toco", true);
+    $("guia").classList.toggle("sin-dedo", !!caja.leer("ya_toco"));
+    $("guia").hidden = !mapa || !!lugar || (abierta() && paso !== 1);
+  }
+
+  /* ----- Calles cercanas al punto marcado, para no tener que escribir -----
+    Los nombres vienen de OpenStreetMap y están en calles.json. El cálculo se hace en
+    el celular: el lugar que marca la persona no se le envía a nadie. */
+
+  let cercanas = [], pedidoCalles = null;
+  const traerCalles = () => (pedidoCalles = pedidoCalles || pedir("calles.json", { cache: "default" }).then((d) => d.calles, () => { pedidoCalles = null; return []; }));
+
+  // Metros desde un punto hasta una línea de puntos [lat, lon]
+  function metrosHasta({ lat, lon }, linea) {
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110574;
+    let menor = Infinity;
+    for (let i = 1; i < linea.length; i++) {
+      const [ax, ay, bx, by] = [(linea[i - 1][1] - lon) * kx, (linea[i - 1][0] - lat) * ky, (linea[i][1] - lon) * kx, (linea[i][0] - lat) * ky];
+      const dx = bx - ax, dy = by - ay, k = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      menor = Math.min(menor, Math.hypot(ax + k * dx, ay + k * dy));
+    }
+    return menor;
+  }
+
+  async function buscarCercanas() {
+    const punto = lugar, calles = await traerCalles();
+    if (punto !== lugar) return;                             // mientras tanto marcó otro lugar
+    cercanas = calles.map((c) => ({ nombre: c.nombre, d: Math.min(...c.tramos.map((linea) => metrosHasta(punto, linea))) }))
+      .filter((c) => c.d < 60).sort((a, b) => a.d - b.d).slice(0, 3).map((c) => c.nombre);
+    if (!$("ficha-lugar").hidden) mostrarFichaLugar();
+    if (paso === 2) pintarCercanas();
+  }
+
+  function pintarCercanas() {
+    $("cercanas").hidden = !cercanas.length;
+    $("cercanas-lista").replaceChildren(...cercanas.map((nombre) => crear("button", {
+      type: "button", class: "pastilla", "aria-pressed": "false",
+      onclick: () => { campos.calle.value = nombre; mostrarError("calle"); marcarCercana(); pintarSiguiente(); }
+    }, nombre)));
+    marcarCercana();
+  }
+  function marcarCercana() {
+    for (const el of $("cercanas-lista").children) el.setAttribute("aria-pressed", String(el.textContent === calleEscrita()));
   }
 
   function usarMiUbicacion() {
@@ -945,69 +1205,67 @@
     mostrarError("lugar");
     $("lugar-texto").textContent = "Buscando tu ubicación…";
     navigator.geolocation.getCurrentPosition(
-      (p) => { boton.disabled = false; $("lugar-texto").textContent = LUGAR_VACIO; ponerLugar(p.coords.latitude, p.coords.longitude, true); },
+      (p) => {
+        boton.disabled = false;
+        $("lugar-texto").textContent = lugar ? $("lugar-texto").textContent : LUGAR_VACIO;
+        ponerLugar(p.coords.latitude, p.coords.longitude);
+        centrarPin();
+      },
       (e) => noSePudo(e.code === 1 ? "No diste permiso para usar tu ubicación." : "No pudimos encontrar tu ubicación."),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
   }
 
+  /* ----- Enviar ----- */
+
   function vaciarFormulario() {
     formulario.reset();
     quitarFoto();
-    lugar = null;
-    if (pin) { pin.remove(); pin = null; }
-    $("lugar-texto").textContent = LUGAR_VACIO;
+    quitarLugar();
   }
 
   async function enviarReporte(evento) {
     evento.preventDefault();
-    const campos = formulario.elements;
-    const calle = campos.calle.value.trim().replace(/\s+/g, " ");
-    const tipo = campos.tipo.value, gravedad = Number(campos.gravedad.value);
-
-    const errores = [
-      ["lugar", !lugar && "Falta marcar el lugar en el mapa.", $("usar-ubicacion")],
-      ["calle", calle.length < 3 && "Escribe la calle o una referencia.", campos.calle],
-      ["tipo", !tipo && "Elige qué pasa.", campos.tipo[0]],
-      ["gravedad", !gravedad && "Elige si se puede pasar.", campos.gravedad[0]]
-    ];
-    errores.forEach(([campo, texto]) => mostrarError(campo, texto));
-    const primero = errores.find(([, texto]) => texto);
-    if (primero) {
-      decir("mensaje-reporte", "mal", "Falta un dato: revisa lo que está en rojo.");
-      primero[2].focus();
-      return;
+    if (paso === "fin") return;
+    if (paso !== ULTIMO_PASO) { pasoSiguiente(); return; }   // tocó "Enter" en un paso anterior
+    for (let n = 1; n < ULTIMO_PASO; n++) {
+      const falta = loQueFalta(n);
+      if (falta) { irAPaso(n); reclamar(falta); return; }
     }
+    const terminar = (tipoMensaje, texto) => {
+      vaciarFormulario();
+      irAPaso("fin");
+      $("paso-final").dataset.tipo = tipoMensaje;
+      $("ver-en-el-mapa").textContent = tipoMensaje === "espera" ? "Entendido" : "Ver en el mapa";
+      decir("mensaje-reporte", tipoMensaje, texto);
+    };
     const gracias = "Gracias. Tu reporte ya está en el mapa.";
     // Si el campo trampa tiene algo, lo llenó un programa: se finge que se envió
-    if (campos.sitio.value) { vaciarFormulario(); decir("mensaje-reporte", "bien", gracias); return; }
+    if (campos.sitio.value) { terminar("bien", gracias); return; }
     const faltan = faltanSegundos("ultimo_reporte");
     if (faltan) { decir("mensaje-reporte", "mal", "Espera " + faltan + " segundos para enviar otro reporte."); return; }
 
-    const reporte = { id: idNuevo(), ...lugar, calle, tipo, gravedad, detalle: campos.detalle.value.trim() || null };
+    const reporte = { id: idNuevo(), ...lugar, calle: calleEscrita(), tipo: campos.tipo.value, gravedad: Number(campos.gravedad.value), detalle: campos.detalle.value.trim() || null };
     const p = { id: reporte.id, reporte, foto: fotoLista, guardado: Date.now(), avisado: false };
     const boton = $("enviar-reporte");
     boton.disabled = true;
     decir("mensaje-reporte", "espera", p.foto ? "Enviando. La foto puede tardar un poco…" : "Enviando…");
     enCurso.add(p.id);
+    ultimoEnviado = p.id;
     // Antes de enviarlo se guarda, por si se va la señal o se cierra la página a medio camino
     const enCola = conSupabase && await guardarEnCola(p);
-    const terminar = (tipoMensaje, texto) => {
-      caja.guardar("ultimo_reporte", Date.now());
-      vaciarFormulario();
-      decir("mensaje-reporte", tipoMensaje, texto);
-    };
+    const listo = (tipoMensaje, texto) => { caja.guardar("ultimo_reporte", Date.now()); terminar(tipoMensaje, texto); };
     try {
       const r = await almacen.enviar(p, enCola ? guardarEnCola : () => {});
       if (enCola) await quitarDeCola(p.id);
-      terminar("bien", gracias + (r.sinFoto ? " La foto no se pudo subir." : ""));
+      listo("bien", gracias + (r.sinFoto ? " La foto no se pudo subir." : ""));
       await cargarReportes();
     } catch (e) {
       const cuando = e.sinRed ? " Se enviará cuando vuelva la señal." : " Se enviará en unos minutos.";
       if (p.avisado) {
-        terminar("bien", gracias + (enCola ? " La foto quedó guardada." + cuando : " La foto no se pudo subir."));
+        listo("bien", gracias + (enCola ? " La foto quedó guardada." + cuando : " La foto no se pudo subir."));
         await cargarReportes();
       } else if (esPasajero(e) && enCola) {
-        terminar("espera", porQueFallo(e) + " Tu reporte quedó guardado en este celular." + cuando);
+        listo("espera", porQueFallo(e) + " Tu reporte quedó guardado en este celular." + cuando);
       } else {
         // La base no aceptó los datos, o el celular no pudo guardarlo: no se borra lo escrito
         if (enCola) await quitarDeCola(p.id);
@@ -1238,8 +1496,9 @@
     const dato = !c ? "Sin cortes publicados"
       : c.enCurso ? "Corte ahora, hasta las " + c.hasta
       : nombreDia(c.fecha) + (["Hoy", "Mañana"].includes(nombreDia(c.fecha)) ? "" : " " + fechaCorta(c.fecha)) + ", de " + c.desde + " a " + c.hasta;
-    return crear("article", { class: "ficha" },
-      crear("p", { class: "ficha-titulo" }, icono(nombreIcono), nombre),
+    return crear("article", { class: "ficha corte-" + servicio + (c && c.enCurso ? " corte-ahora" : "") },
+      crear("span", { class: "corte-dibujo" }, icono(nombreIcono)),
+      crear("p", { class: "ficha-titulo" }, nombre),
       crear("p", { class: "corte-dato" }, dato),
       c && c.sectores && crear("p", { class: "ficha-detalle" }, "Sectores: " + c.sectores));
   }
@@ -1277,13 +1536,18 @@
     if (!estado.manual) return;
     const lugares = listaManual("turismo").filter((t) => t && t.titulo);
     $("turismo").hidden = !lugares.length;
-    $("turismo-lista").replaceChildren(...lugares.map((t) =>
-      crear("article", { class: "turismo-lugar" }, crear("h3", null, t.titulo), crear("p", null, t.texto))));
+    $("turismo-lista").replaceChildren(...lugares.map((t) => crear("article", { class: "turismo-lugar" },
+      crear("span", { class: "turismo-dibujo" }, icono(dibujoDelLugar(simplificar(t.titulo)))),
+      crear("h3", null, t.titulo), crear("p", null, t.texto))));
   }
+  // El dibujo se elige por una palabra del título
+  const dibujoDelLugar = (titulo) => (/ballena/.test(titulo) ? "ballena" : /isla/.test(titulo) ? "isla"
+    : /playa|frailes/.test(titulo) ? "playa" : /mar|bote|pesca/.test(titulo) ? "bote" : "lugar");
 
   /* ========== 14. DIRECTORIO ========== */
 
   const CATEGORIAS = ["Mototaxi", "Pescado y mariscos", "Gasfitero", "Electricista", "Tienda", "Restaurante", "Hospedaje", "Tours", "Otro"];
+  const DIBUJO_CATEGORIA = { Mototaxi: "mototaxi", "Pescado y mariscos": "pescado", Gasfitero: "llave", Electricista: "luz", Tienda: "tienda", Restaurante: "restaurante", Hospedaje: "cama", Tours: "bote" };
   let categoriaElegida = "";
 
   // "Gasfitería" → "gasfiteria": para que la búsqueda no dependa de tildes ni mayúsculas
@@ -1324,7 +1588,7 @@
       const whatsapp = enlaceWhatsApp(n.telefono);
       return crear("li", { class: "negocio" },
         crear("p", { class: "negocio-nombre" }, n.nombre),
-        crear("p", { class: "negocio-categoria" }, n.categoria),
+        crear("p", { class: "negocio-categoria" }, icono(DIBUJO_CATEGORIA[n.categoria] || "otro"), n.categoria),
         n.detalle && crear("p", null, n.detalle),
         n.soloAqui && crear("p", { class: "nota" }, "De demostración: solo se ve en este celular."),
         crear("div", { class: "negocio-botones" },
@@ -1536,6 +1800,7 @@
 
   function pintarTiempo() {
     pintarCabecera();
+    if (window.Escena) pintarEscena();
     pintarMar();
     pintarClima();
     pintarCompartir();
@@ -1593,6 +1858,23 @@
   // Formularios y botones
   formulario.addEventListener("submit", enviarReporte);
   formulario.addEventListener("input", corregir);
+  $("portada-reportar").addEventListener("click", abrirVentana);
+  $("flotante").addEventListener("click", abrirVentana);
+  $("reportar-aqui").addEventListener("click", abrirVentana);
+  $("ficha-lugar-quitar").addEventListener("click", quitarLugar);
+  $("paso-siguiente").addEventListener("click", pasoSiguiente);
+  $("paso-atras").addEventListener("click", () => irAPaso(paso - 1));
+  $("cerrar-reportar").addEventListener("click", () => cerrarVentana());
+  $("ver-en-el-mapa").addEventListener("click", verEnElMapa);
+  ventana.addEventListener("cancel", (e) => { e.preventDefault(); cerrarVentana(); });      // la tecla Escape
+  window.addEventListener("popstate", terminarDeCerrar);
+  if (history.state && history.state.reportando) history.replaceState(null, "");            // recargó con la ventana abierta
+  // Al elegir con el dedo se pasa solo al paso siguiente. Con el teclado no: se puede estar recorriendo la lista.
+  formulario.addEventListener("click", (e) => {
+    if (!e.target.closest(".opcion, .gravedad") || e.target.matches("input")) return;
+    const donde = paso;
+    setTimeout(() => { if (paso === donde && !loQueFalta(donde)) irAPaso(donde + 1); }, 340);
+  });
   $("usar-ubicacion").addEventListener("click", usarMiUbicacion);
   $("foto").addEventListener("change", elegirFoto);
   $("quitar-foto").addEventListener("click", quitarFoto);
@@ -1608,15 +1890,35 @@
   $("desactivar-alertas").addEventListener("click", desactivarAlertas);
   $("negocio-categoria").append(crear("option", { value: "" }, "Elige una"), ...CATEGORIAS.map((c) => crear("option", { value: c }, c)));
 
-  // El botón flotante lleva al mapa, porque el primer paso es tocarlo.
-  // Se esconde cuando el formulario ya está a la vista.
-  $("flotante").addEventListener("click", (e) => {
-    e.preventDefault();
-    $("lienzo").scrollIntoView({ block: "start" });
-    $("reportar-titulo").focus({ preventScroll: true });
+  // El botón flotante se esconde donde estorbaría o donde ya hay otro igual a la vista
+  const aLaVista = new Set();
+  function actualizarFlotante() { $("flotante").hidden = aLaVista.size > 0 || abierta() || !$("ficha-lugar").hidden; }
+  const vigia = new IntersectionObserver((lista) => {
+    for (const f of lista) if (f.isIntersecting) aLaVista.add(f.target); else aLaVista.delete(f.target);
+    actualizarFlotante();
   });
-  new IntersectionObserver(([f]) => { $("flotante").hidden = f.isIntersecting; }, { rootMargin: "-12% 0px" }).observe(formulario);
+  vigia.observe($("portada-reportar"));
+  vigia.observe(formulario);
 
+  // El menú marca la sección que se está viendo
+  const enlacesMenu = [...document.querySelectorAll(".menu a[href^='#']")];
+  function marcarMenu(seccion) {
+    const lista = document.querySelector(".menu ul");
+    for (const el of enlacesMenu) { if (seccion && el.hash === "#" + seccion.id) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); }
+    const actual = lista.querySelector("[aria-current]");
+    lista.style.setProperty("--marca-x", (actual ? actual.offsetLeft : 0) + "px");
+    lista.style.setProperty("--marca-ancho", (actual ? actual.offsetWidth : 0) + "px");
+    if (actual) lista.scrollTo({ left: actual.offsetLeft - (lista.clientWidth - actual.offsetWidth) / 2, behavior: "smooth" });
+  }
+  const viendo = new Set();
+  const vigiaMenu = new IntersectionObserver((lista) => {
+    for (const f of lista) if (f.isIntersecting) viendo.add(f.target); else viendo.delete(f.target);
+    marcarMenu([...viendo].pop());
+  }, { rootMargin: "-45% 0px -50%" });
+  for (const el of enlacesMenu) if ($(el.hash.slice(1))) vigiaMenu.observe($(el.hash.slice(1)));
+
+  quitarLugar();
+  if (window.Escena) window.Escena.iniciar($("escena"), $("escena-lienzo"), [...document.querySelectorAll(".bote")], document.querySelector(".portada-texto"));
   pintarAvisoDemo();
   pintarGuardado();
   pintarPendientes();

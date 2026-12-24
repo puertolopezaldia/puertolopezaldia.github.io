@@ -2,7 +2,8 @@
 <html lang="es-EC">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- "resizes-content": al abrirse el teclado la página se achica, y el botón de seguir no queda tapado -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Puerto López al Día: mar, clima, calles y servicios</title>
   <meta name="description" content="Mar para los pescadores, lluvia, calles inundadas, cortes de luz y farmacia de turno en Puerto López, Manabí.">
 
@@ -26,6 +27,8 @@
   <script src="js/config.js" defer></script>
   <script src="js/niveles.js" defer></script>
   <script src="js/ayudas.js" defer></script>
+  <script src="js/escena.js" defer></script>
+  <script src="js/figuras.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -46,6 +49,59 @@
   <symbol id="i-visto" viewBox="0 0 24 24"><path d="m4 12.5 5.5 5.5L20 6.5"/></symbol>
   <symbol id="i-avion" viewBox="0 0 24 24"><path d="M21 4 2.5 11.5l6 2.2L18 7.5l-6.8 7.8.3 5 3-3.4 4 2.6z"/></symbol>
   <symbol id="i-camara" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+  <symbol id="i-seguir" viewBox="0 0 24 24"><path d="M4 12h15M13 5.5l6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-bajar" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21"/></symbol>
+  <symbol id="i-gps" viewBox="0 0 24 24"><path d="M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M12 12v.01"/></symbol>
+  <symbol id="i-dedo" viewBox="0 0 24 24"><path d="M9.2 11.5V4.4a1.7 1.7 0 0 1 3.4 0V10l4.9.9a2.4 2.4 0 0 1 2 2.6l-.5 4.2A4.5 4.5 0 0 1 14.5 21.5h-1.7a4.5 4.5 0 0 1-3.5-1.7l-4.4-5.5a1.6 1.6 0 0 1 2.4-2.1z"/></symbol>
+  <symbol id="i-gente" viewBox="0 0 24 24"><path d="M8.5 11a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6zM2.5 19.5c0-3.2 2.7-5.3 6-5.3s6 2.1 6 5.3M16 4.7a3.3 3.3 0 0 1 0 6M17.5 14.5c2.4.6 4 2.4 4 5"/></symbol>
+  <symbol id="i-prohibido" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM7.5 12h9"/></symbol>
+  <symbol id="i-gota" viewBox="0 0 24 24"><path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/></symbol>
+  <symbol id="i-gorra" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 16 0M2.5 14h19M12 6V4"/></symbol>
+  <!-- Qué pasa en la calle -->
+  <symbol id="i-inundada" viewBox="0 0 24 24"><path d="m3.5 10.5 8.5-7 8.5 7M6 9v5M18 9v5M10 13v-2.5h4V13M2 17.5c2.5 0 2.5-1.7 5-1.7s2.5 1.7 5 1.7 2.5-1.7 5-1.7 2.5 1.7 5 1.7M2 21.5c2.5 0 2.5-1.7 5-1.7s2.5 1.7 5 1.7 2.5-1.7 5-1.7 2.5 1.7 5 1.7"/></symbol>
+  <symbol id="i-desborde" viewBox="0 0 24 24"><path d="M12 12.5V3M7.5 7 12 2.5 16.5 7M2 17c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 21.5c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></symbol>
+  <symbol id="i-lodo" viewBox="0 0 24 24"><path d="M3 17.5c0-3.4 3.4-3.2 4.3-5.7.9-2.6 3.4-4 5.2-2.4 1.6 1.4.9 3.3 3 4.1s5.5.7 5.5 4-4.2 3.5-9 3.5-9-.1-9-3.5zM17.5 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM6.5 7.5v.01M12.5 4v.01"/></symbol>
+  <symbol id="i-socavon" viewBox="0 0 24 24"><path d="M2 8h6.5l2 3.5-2 3.5 3.5 6 3-6-1.5-3.5L16 8h6M5 12.5v.01M19 12.5v.01M12 3v2.5M6 3v1.5M18 3v1.5"/></symbol>
+  <symbol id="i-caido" viewBox="0 0 24 24"><path d="M2 20.5h20M4.5 20.5 19 8M13.3 8.5l6.4 5M16.5 5.7l5 4M7 14.5 4.5 9M4.5 9 2.5 10M4.5 9l1-2.2"/></symbol>
+  <symbol id="i-alcantarilla" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 8.5v7M12 7.5v9M16 8.5v7"/></symbol>
+  <symbol id="i-otro" viewBox="0 0 24 24"><path stroke-width="4" d="M5 12v.01M12 12v.01M19 12v.01"/></symbol>
+  <!-- Negocios y lugares -->
+  <symbol id="i-mototaxi" viewBox="0 0 24 24"><path d="M5.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 17h8M3.5 14.5 5 6h12l2.5 8.5M11 6v7h7.5M5 6 3 5"/></symbol>
+  <symbol id="i-pescado" viewBox="0 0 24 24"><path d="M2.5 12S6 6 12 6c4 0 6.5 3.5 6.5 6S16 18 12 18c-6 0-9.5-6-9.5-6zM17.5 10l4-3.5v11l-4-3.5M7.5 11.5v.01"/></symbol>
+  <symbol id="i-llave" viewBox="0 0 24 24"><path d="M20.5 6.5 17 10l-3-3 3.5-3.5a5 5 0 0 0-6.3 6.3L3.5 17.5a2.1 2.1 0 0 0 3 3l7.7-7.7a5 5 0 0 0 6.3-6.3z"/></symbol>
+  <symbol id="i-tienda" viewBox="0 0 24 24"><path d="M4 11v9h16v-9M3 8l2-4h14l2 4c0 1.7-1.3 3-3 3s-3-1.3-3-3c0 1.7-1.3 3-3 3s-3-1.3-3-3c0 1.7-1.3 3-3 3S3 9.7 3 8zM10 20v-5h4v5"/></symbol>
+  <symbol id="i-restaurante" viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1.5-6 3-6v11z"/></symbol>
+  <symbol id="i-cama" viewBox="0 0 24 24"><path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6M7 12.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></symbol>
+  <symbol id="i-ballena" viewBox="0 0 24 24"><path d="M12 20c0-4.5-.6-7-2-8.5-2-2-5.5-2-7.5-6.5 3.5-.8 7 .4 9.5 4 2.5-3.6 6-4.8 9.5-4-2 4.5-5.5 4.5-7.5 6.5-1.4 1.5-2 4-2 8.5zM3.5 20.5h3M17.5 20.5h3"/></symbol>
+  <symbol id="i-isla" viewBox="0 0 24 24"><path d="M4 16.5c1.5-4 4.5-6 8-6s6.5 2 8 6M12.5 10.5c0-3 .5-4.5 1.5-6M14 4.5c-2.5-1.5-4.5-.5-5.5 1.5M14 4.5c2.5-1.2 4.7.2 5.5 2.3M2 20c2.5 0 2.5-1.5 5-1.5S9.5 20 12 20s2.5-1.5 5-1.5 2.5 1.5 5 1.5"/></symbol>
+  <symbol id="i-playa" viewBox="0 0 24 24"><path d="M3.5 11.5A8.5 8.5 0 0 1 19 7.5L3.5 11.5zM11.3 9.5 15 21M2.5 21h19"/></symbol>
+  <symbol id="i-bote" viewBox="0 0 24 24"><path d="M3 14h18l-2.5 5h-13zM11 14V3.5L18 11h-7M8.5 14V7"/></symbol>
+
+  <!-- El borde de olas que separa unas secciones de otras. Se repite dos veces para que se pueda mover sin fin. -->
+  <symbol id="d-olas" viewBox="0 0 2880 80" preserveAspectRatio="none"><path d="M0 42C120 14 250 10 380 34s250 34 380 10 230-34 350-14 210 40 330 12v38H0zM1440 42c120-28 250-32 380-8s250 34 380 10 230-34 350-14 210 40 330 12v38H1440z"/></symbol>
+
+  <!-- Botes de la bahía -->
+  <symbol id="d-fibra" viewBox="0 0 120 70">
+    <path class="bote-motor" d="M3 33h8l1 15H4zM6 48h3v12H6z"/>
+    <path class="bote-gente" d="M36 41c0-8 1-13 5-13s6 5 6 13zM41.5 27a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM61 41c0-11 1-18 5-18s6 7 6 18zM66.5 22a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM70 27l13 8-1 2-13-6z"/>
+    <path class="bote-casco" d="M8 40l3 15c1 5 6 7 14 7h62c14 0 23-11 30-31-12 7-26 10.5-47 11z"/>
+    <path class="bote-franja" d="M8.6 43l1.3 6.5c25 1.5 38 1.5 58 1.3 20-.3 32-3.5 41.5-9.5 2-3 3.4-5.7 4.6-8.3C101.5 39.5 89 43 70 43.6z"/>
+    <path class="bote-palo" d="M92 38V13"/><circle class="bote-farol" cx="92" cy="12" r="3"/>
+  </symbol>
+  <symbol id="d-barco" viewBox="0 0 120 86">
+    <path class="bote-cabo" d="M58 6 14 33M58 6l56 40M58 20h30"/>
+    <path class="bote-palo" d="M58 52V5M58 22l30-3"/>
+    <path class="bote-cabina" d="M18 52V29h30v23zM15 25h36v5H15z"/>
+    <path class="bote-ventana" d="M22 34h7v7h-7zM33 34h7v7h-7z"/>
+    <path class="bote-casco" d="M5 50l6 22c1 5 6 7 14 7h66c14 0 21-12 27-36-9 5-16 7-26 7.5z"/>
+    <path class="bote-franja" d="M5.8 53l2 7.5 95-1.5c4-1 7-3.5 9.6-7.5l2.6-7C107 49 100 51.5 92 52z"/>
+    <circle class="bote-farol" cx="58" cy="5" r="3"/>
+  </symbol>
+  <symbol id="d-calle" viewBox="0 0 150 84"><path d="M8 58V34l14-11 14 11v24M46 58V26h24v32M80 58V38l13-10 13 10v20M116 58V30h24v28M4 58h142M18 58V46h8v12M54 34h8M54 42h8M89 58V48h8v10M124 38h8M124 46h8M18 73h14M52 73h14M86 73h14M120 73h14"/></symbol>
+  <symbol id="d-ave" viewBox="0 0 60 24"><path d="M2 15C12 3 22 4 29 12l1 1 1-1c7-8 17-9 27 3-10-7-19-6-26 2l-2 4-2-4C21 9 12 8 2 15z"/></symbol>
 </svg>
 
 <a class="saltar" href="#contenido">Ir al contenido</a>
@@ -53,8 +109,7 @@
 <nav class="menu" aria-label="Secciones">
   <ul>
     <li id="menu-emergencia" hidden><a class="menu-emergencia" href="#emergencia">Emergencia</a></li>
-    <li><a href="#mapa">Mapa</a></li>
-    <li><a href="#calles">Calles</a></li>
+    <li><a href="#mapa">Calles</a></li>
     <li><a href="#mar">Mar</a></li>
     <li><a href="#clima">Clima</a></li>
     <li id="menu-alertas" hidden><a href="#alertas">Alertas</a></li>
@@ -64,36 +119,57 @@
   </ul>
 </nav>
 
-<header class="cabecera">
-  <div class="ancho cabecera-reja">
-    <div>
+<header class="cabecera portada" id="portada">
+  <!-- La bahía en movimiento. La pinta js/escena.js con la hora, las olas y el clima de verdad -->
+  <div class="escena" id="escena" aria-hidden="true">
+    <canvas class="escena-lienzo" id="escena-lienzo"></canvas>
+    <!-- Si el celular no puede pintar el mar, se ven estas olas sencillas -->
+    <div class="escena-olas"><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg><svg><use href="#d-olas"></use></svg></div>
+    <svg class="cerros" viewBox="0 0 600 150" preserveAspectRatio="xMinYMax meet">
+      <path class="cerro-lejos" d="M0 58c36-15 66-22 104-16s62 26 108 30 78 22 118 36 70 28 112 42H0z"/>
+      <path class="cerro-cerca" d="M0 86c30-15 60-18 94-6s56 26 98 31 62 18 112 39H0zM470 150c3-11 10-15 17-13s14 6 19 13z"/>
+    </svg>
+    <div class="ave ave-1"><svg><use href="#d-ave"></use></svg></div>
+    <div class="ave ave-2"><svg><use href="#d-ave"></use></svg></div>
+    <div class="ave ave-3"><svg><use href="#d-ave"></use></svg></div>
+    <!-- data-x: lugar de izquierda a derecha. data-lejos: metros hasta el bote. data-largo: metros que mide -->
+    <div class="bote bote-barco" data-x=".09" data-lejos="98" data-largo="13"><svg><use href="#d-barco"></use></svg></div>
+    <div class="bote bote-coral" data-x="-.19" data-lejos="66" data-largo="8"><svg><use href="#d-fibra"></use></svg></div>
+    <div class="bote bote-azul" data-x=".33" data-lejos="48" data-largo="7.5"><svg><use href="#d-fibra"></use></svg></div>
+  </div>
+
+  <div class="ancho portada-reja">
+    <div class="portada-texto">
       <p class="fecha" id="fecha-hoy"></p>
-      <h1>Puerto López al Día</h1>
+      <h1>Puerto&nbsp;López al&nbsp;Día</h1>
       <p class="lema">Útil todos los días, salvavidas el día que importa.</p>
       <p class="estado-datos" id="estado-datos" role="status">Buscando los datos de hoy…</p>
       <noscript><p class="aviso aviso-rojo">Esta página necesita JavaScript para mostrar los datos. En una emergencia llama al <a href="tel:911">911</a>.</p></noscript>
     </div>
-    <div>
+    <div class="portada-datos">
+      <p class="escena-leyenda" id="escena-leyenda" hidden></p>
       <div class="indicadores">
         <a class="indicador" id="indicador-mar" href="#mar" data-nivel="0">
-          <span class="indicador-etiqueta">En el mar</span>
+          <span class="indicador-etiqueta"><svg class="icono" aria-hidden="true"><use href="#i-ola"></use></svg>En el mar</span>
           <span class="indicador-nivel"><span class="punto"></span><span class="indicador-texto">…</span></span>
           <span class="indicador-dato">Cargando</span>
         </a>
         <a class="indicador" id="indicador-lluvia" href="#clima" data-nivel="0">
-          <span class="indicador-etiqueta">Lluvia en tierra</span>
+          <span class="indicador-etiqueta"><svg class="icono" aria-hidden="true"><use href="#i-lluvia"></use></svg>Lluvia en tierra</span>
           <span class="indicador-nivel"><span class="punto"></span><span class="indicador-texto">…</span></span>
           <span class="indicador-dato">Cargando</span>
         </a>
       </div>
-      <a class="boton boton-whatsapp" id="compartir" href="https://wa.me/" target="_blank" rel="noopener">
-        <svg class="icono" aria-hidden="true"><use href="#i-whatsapp"></use></svg>Compartir por WhatsApp
-      </a>
+      <div class="portada-botones">
+        <button type="button" class="boton boton-coral" id="portada-reportar"><svg class="icono" aria-hidden="true"><use href="#i-dedo"></use></svg>Reportar una calle</button>
+        <a class="boton boton-whatsapp" id="compartir" href="https://wa.me/" target="_blank" rel="noopener"><svg class="icono" aria-hidden="true"><use href="#i-whatsapp"></use></svg>Compartir<span class="solo-lector"> por WhatsApp</span></a>
+      </div>
       <a class="ir-a-alertas" id="ir-a-alertas" href="#alertas" hidden><svg class="icono" aria-hidden="true"><use href="#i-campana"></use></svg>Recibir las alertas</a>
     </div>
   </div>
 </header>
 
+<div class="hoja">
 <!-- Solo se ve cuando el modo emergencia está activo -->
 <section class="emergencia" id="emergencia" aria-labelledby="emergencia-titulo" hidden>
   <div class="ancho">
@@ -118,7 +194,13 @@
 
   <section class="seccion" id="mapa">
     <div class="ancho">
-      <h2>Calles y ríos</h2>
+      <h2>¿Cómo están las calles?</h2>
+      <p class="bajada">Toca en el mapa la calle que tiene un problema y avisa a todo el pueblo. <strong>No hace falta que estés ahí.</strong></p>
+      <ol class="como" aria-label="Cómo se reporta una calle">
+        <li class="como-paso como-toca"><span class="como-dibujo" aria-hidden="true"><svg class="como-calles" viewBox="0 0 64 64"><path d="M-4 20h72M-4 46h72M18-4v72M46-4v72"/></svg><svg class="como-pin" viewBox="0 0 34 46"><path d="M17 45S33 28 33 17A16 16 0 0 0 1 17c0 11 16 28 16 28z"/></svg><svg class="como-dedo icono"><use href="#i-dedo"></use></svg></span>Toca la calle</li>
+        <li class="como-paso como-cuenta"><span class="como-dibujo" aria-hidden="true"><svg class="icono"><use href="#i-inundada"></use></svg><svg class="icono"><use href="#i-lodo"></use></svg><svg class="icono"><use href="#i-caido"></use></svg></span>Di qué pasa</li>
+        <li class="como-paso como-avisa"><span class="como-dibujo" aria-hidden="true"><svg class="icono"><use href="#i-gente"></use></svg></span>Todos lo ven</li>
+      </ol>
       <p class="aviso aviso-amarillo" id="aviso-demo" hidden></p>
 
       <div class="calles">
@@ -128,7 +210,25 @@
             <button type="button" class="pastilla" data-capa="reportes" aria-pressed="true">Reportes</button>
             <button type="button" class="pastilla" data-capa="albergues" aria-pressed="true">Albergues</button>
           </div>
-          <div class="mapa" id="lienzo"><p class="mapa-aviso">Cargando el mapa…</p></div>
+          <!-- El mapa vive aquí. Mientras se llena un reporte, js/app.js lo lleva a la ventana de reportar -->
+          <div class="mapa-marco" id="mapa-casa">
+            <div class="mapa-caja" id="mapa-caja">
+              <div class="mapa" id="lienzo"><p class="mapa-aviso">Cargando el mapa…</p></div>
+              <!-- El dedo que enseña a tocar el mapa. No estorba: los toques lo atraviesan -->
+              <div class="guia" id="guia" aria-hidden="true" hidden>
+                <p class="guia-texto"><svg class="icono"><use href="#i-dedo"></use></svg>Toca cualquier calle</p>
+                <div class="guia-dedo"><span class="guia-onda"></span><svg viewBox="0 0 24 24"><use href="#i-dedo"></use></svg></div>
+              </div>
+            </div>
+            <div class="ficha-lugar" id="ficha-lugar" hidden>
+              <div class="ficha-lugar-texto" role="status">
+                <p class="ficha-lugar-titulo" id="ficha-lugar-titulo">Marcaste este lugar</p>
+                <p>¿No es ahí? Toca otra parte del mapa.</p>
+              </div>
+              <button type="button" class="boton-redondo" id="ficha-lugar-quitar" aria-label="Quitar la marca"><svg class="icono" aria-hidden="true"><use href="#i-cerrar"></use></svg></button>
+              <button type="button" class="boton boton-coral" id="reportar-aqui">Reportar esta calle<svg class="icono" aria-hidden="true"><use href="#i-seguir"></use></svg></button>
+            </div>
+          </div>
           <ul class="leyenda" aria-label="Qué significa cada color">
             <li><span class="bola" data-gravedad="1"></span>Se pasa con cuidado</li>
             <li><span class="bola" data-gravedad="2"></span>Con dificultad</li>
@@ -138,65 +238,6 @@
           </ul>
           <p class="nota"><span id="nota-rios" role="status">Cargando los ríos…</span> ¿Falta una quebrada? Agrégala en <a href="https://www.openstreetmap.org/#map=13/-1.5597/-80.8114" target="_blank" rel="noopener">openstreetmap.org</a>.</p>
         </div>
-
-        <form class="reportar" id="reportar" aria-labelledby="reportar-titulo" novalidate>
-          <h3 id="reportar-titulo" tabindex="-1">Reportar una calle</h3>
-          <ol class="pasos">
-            <li class="paso">
-              <p class="paso-titulo">¿Dónde es?</p>
-              <p id="lugar-texto" role="status">Toca el mapa para marcar el lugar.</p>
-              <button type="button" class="boton boton-claro" id="usar-ubicacion"><svg class="icono" aria-hidden="true"><use href="#i-lugar"></use></svg>Usar mi ubicación</button>
-              <p class="error" id="error-lugar" hidden></p>
-            </li>
-            <li class="paso">
-              <label class="paso-titulo" for="calle">Calle o referencia</label>
-              <input type="text" id="calle" name="calle" maxlength="120" autocomplete="off" placeholder="Ejemplo: esquina del mercado" aria-describedby="error-calle">
-              <p class="error" id="error-calle" hidden></p>
-            </li>
-            <li class="paso">
-              <fieldset>
-                <legend class="paso-titulo">¿Qué pasa?</legend>
-                <div class="opciones">
-                  <label class="opcion"><input type="radio" name="tipo" value="Inundada"><span>Inundada</span></label>
-                  <label class="opcion"><input type="radio" name="tipo" value="Desborde"><span>Desborde</span></label>
-                  <label class="opcion"><input type="radio" name="tipo" value="Lodo"><span>Lodo</span></label>
-                  <label class="opcion"><input type="radio" name="tipo" value="Socavón"><span>Socavón</span></label>
-                  <label class="opcion"><input type="radio" name="tipo" value="Poste o árbol caído"><span>Poste o árbol caído</span></label>
-                  <label class="opcion"><input type="radio" name="tipo" value="Alcantarilla"><span>Alcantarilla</span></label>
-                  <label class="opcion"><input type="radio" name="tipo" value="Otro"><span>Otro</span></label>
-                </div>
-                <p class="error" id="error-tipo" hidden></p>
-              </fieldset>
-            </li>
-            <li class="paso">
-              <fieldset>
-                <legend class="paso-titulo">¿Se puede pasar?</legend>
-                <div class="gravedades">
-                  <label class="gravedad" data-gravedad="1"><input type="radio" name="gravedad" value="1"><span>Sí, con cuidado</span></label>
-                  <label class="gravedad" data-gravedad="2"><input type="radio" name="gravedad" value="2"><span>Con dificultad</span></label>
-                  <label class="gravedad" data-gravedad="3"><input type="radio" name="gravedad" value="3"><span>No se puede</span></label>
-                </div>
-                <p class="error" id="error-gravedad" hidden></p>
-              </fieldset>
-            </li>
-            <li class="paso">
-              <p class="paso-titulo">Foto (opcional)</p>
-              <label class="boton boton-claro boton-foto" id="boton-foto"><input type="file" id="foto" accept="image/*" capture="environment"><svg class="icono" aria-hidden="true"><use href="#i-camara"></use></svg><span>Tomar foto</span></label>
-              <div class="vista-previa" id="vista-previa" hidden>
-                <img id="foto-imagen" alt="La foto que vas a enviar">
-                <button type="button" class="boton boton-claro" id="quitar-foto">Quitar foto</button>
-              </div>
-              <p class="error" id="error-foto" hidden></p>
-            </li>
-          </ol>
-          <label class="campo-titulo" for="detalle">¿Algo más? (opcional)</label>
-          <textarea id="detalle" name="detalle" rows="3" maxlength="300"></textarea>
-          <p class="nota">No escribas nombres ni teléfonos de personas.</p>
-          <!-- Campo trampa: las personas no lo ven; los programas que llenan formularios sí -->
-          <div class="trampa" aria-hidden="true"><label for="sitio-web">No llenes este campo</label><input type="text" id="sitio-web" name="sitio" tabindex="-1" autocomplete="off"></div>
-          <button type="submit" class="boton boton-coral boton-ancho" id="enviar-reporte">Enviar reporte</button>
-          <p class="mensaje" id="mensaje-reporte" role="status"></p>
-        </form>
 
         <div class="recientes" id="calles">
           <h3>Reportes recientes</h3>
@@ -213,25 +254,31 @@
     </div>
   </section>
 
-  <section class="seccion seccion-arena" id="mar">
+  <section class="seccion seccion-mar" id="mar">
+    <svg class="borde-olas" aria-hidden="true"><use href="#d-olas"></use></svg>
     <div class="ancho">
       <h2>El mar</h2>
       <p class="aviso aviso-gris" id="mar-aviso" hidden></p>
-      <div class="fichas" id="mar-fichas"><p class="vacio">Cargando…</p></div>
+      <!-- La ola de la hora elegida, al lado de una persona. La dibuja js/figuras.js -->
+      <figure class="figura figura-ola" id="figura-ola" hidden></figure>
       <figure class="grafico" id="grafico-olas" hidden></figure>
+      <div class="fichas" id="mar-fichas"><p class="vacio">Cargando…</p></div>
       <h3>Para salir a pescar</h3>
       <div class="dias" id="mar-dias"></div>
       <p class="fuente" id="mar-fuente">Pronóstico para el mar frente al puerto. Datos de <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Las horas de la marea son aproximadas.</p>
     </div>
   </section>
 
-  <section class="seccion" id="clima">
+  <section class="seccion seccion-cielo" id="clima">
+    <svg class="borde-olas" aria-hidden="true"><use href="#d-olas"></use></svg>
     <div class="ancho">
       <h2>El clima</h2>
       <p class="aviso aviso-gris" id="clima-aviso" hidden></p>
-      <div class="fichas" id="clima-fichas"><p class="vacio">Cargando…</p></div>
-      <p class="aviso aviso-amarillo" id="suelo-cargado" hidden>Suelo cargado de agua: ojo con quebradas.</p>
+      <!-- La lluvia de 24 horas medida en baldes. La dibuja js/figuras.js -->
+      <figure class="figura figura-baldes" id="figura-lluvia" hidden></figure>
       <figure class="grafico" id="grafico-lluvia" hidden></figure>
+      <p class="aviso aviso-amarillo" id="suelo-cargado" hidden>Suelo cargado de agua: ojo con quebradas.</p>
+      <div class="fichas" id="clima-fichas"><p class="vacio">Cargando…</p></div>
       <h3>Los próximos días</h3>
       <div class="dias" id="clima-dias"></div>
       <p class="fuente">Pronóstico para Puerto López. Datos de <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.</p>
@@ -299,7 +346,13 @@
     </div>
   </section>
 
-  <section class="seccion seccion-arena" id="turismo">
+  <section class="seccion seccion-visitar" id="turismo">
+    <div class="ballena" aria-hidden="true">
+      <svg class="ballena-cola" viewBox="0 0 240 200"><path d="M120 60c12-23 38-37 66-41 20-3 38 0 52 10-8 24-30 38-54 46s-42 18-49 38c-5 16-2 48 13 87H92c15-39 18-71 13-87-7-20-25-30-49-38S10 53 2 29c14-10 32-13 52-10 28 4 54 18 66 41z"/><path class="ballena-luz" d="M102 88c-6-14-22-22-42-29-18-6-34-13-44-24 17 7 36 8 52 14 20 8 33 20 34 39zM138 88c6-14 22-22 42-29 18-6 34-13 44-24-17 7-36 8-52 14-20 8-33 20-34 39zM112 124c2 18-1 40-9 62 11-20 14-42 9-62zM128 124c-2 18 1 40 9 62-11-20-14-42-9-62z"/></svg>
+      <svg class="ballena-gotas" viewBox="0 0 240 200"><path d="M38 72v8M97 102v11M192 74v9"/><path d="M64 82v10M148 97v11M214 63v7"/><path d="M24 62v7M84 91v10M171 83v9"/></svg>
+      <svg class="ballena-mar"><use href="#d-olas"></use></svg>
+      <svg class="ballena-mar ballena-mar-2"><use href="#d-olas"></use></svg>
+    </div>
     <div class="ancho">
       <h2>Para visitar</h2>
       <div class="turismo" id="turismo-lista"><p class="vacio">Cargando…</p></div>
@@ -308,12 +361,106 @@
 
 </main>
 
-<!-- Se esconde cuando el formulario ya está a la vista -->
-<a class="flotante" id="flotante" href="#reportar">Reportar calle</a>
+<!-- Se esconde en la portada, que ya tiene su botón, y cuando el formulario está a la vista -->
+<button type="button" class="flotante" id="flotante" hidden><svg class="icono" aria-hidden="true"><use href="#i-dedo"></use></svg>Reportar calle</button>
+
+<!--
+  REPORTAR UNA CALLE: una pregunta por pantalla.
+  El mapa de la página se muda aquí mientras se llena el reporte (js/app.js, parte 9).
+-->
+<dialog class="reportar-ventana" id="reportar-ventana" aria-labelledby="reportar-titulo">
+  <form class="reportar" id="reportar" novalidate>
+    <div class="reportar-cabeza">
+      <button type="button" class="boton-redondo" id="paso-atras" aria-label="Volver al paso anterior"><svg class="icono" aria-hidden="true"><use href="#i-atras"></use></svg></button>
+      <div class="reportar-nombre">
+        <h2 id="reportar-titulo">Reportar una calle</h2>
+        <p id="paso-cual" role="status">Paso 1 de 5</p>
+      </div>
+      <button type="button" class="boton-redondo" id="cerrar-reportar" aria-label="Cerrar"><svg class="icono" aria-hidden="true"><use href="#i-cerrar"></use></svg></button>
+      <div class="avance" id="avance" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+
+    <div class="reportar-mapa" id="mapa-reportar"></div>
+
+    <div class="reportar-cuerpo" id="reportar-cuerpo">
+      <ol class="pasos">
+        <li class="paso" data-paso="1">
+          <h3 class="paso-titulo" tabindex="-1">¿Dónde es?</h3>
+          <p class="paso-ayuda" id="lugar-texto" role="status">Toca el mapa para marcar el lugar.</p>
+          <p class="error" id="error-lugar" hidden></p>
+          <div class="paso-otro">
+            <span>¿Estás ahí ahora?</span>
+            <button type="button" class="boton boton-claro" id="usar-ubicacion"><svg class="icono" aria-hidden="true"><use href="#i-gps"></use></svg>Usar mi ubicación</button>
+          </div>
+        </li>
+        <li class="paso" data-paso="2" hidden>
+          <h3 class="paso-titulo" tabindex="-1">¿Qué calle es?</h3>
+          <div class="cercanas" id="cercanas" hidden>
+            <p id="cercanas-texto">Según el mapa, puede ser:</p>
+            <div class="pastillas" id="cercanas-lista" role="group" aria-labelledby="cercanas-texto"></div>
+          </div>
+          <label class="campo-titulo" for="calle">Calle o referencia</label>
+          <input type="text" id="calle" name="calle" maxlength="120" autocomplete="off" enterkeyhint="next" placeholder="Ejemplo: esquina del mercado" aria-describedby="error-calle">
+          <p class="error" id="error-calle" hidden></p>
+        </li>
+        <li class="paso" data-paso="3" hidden>
+          <h3 class="paso-titulo" tabindex="-1" id="titulo-tipo">¿Qué pasa?</h3>
+          <div class="opciones" role="radiogroup" aria-labelledby="titulo-tipo">
+            <label class="opcion"><input type="radio" name="tipo" value="Inundada"><span><svg class="icono" aria-hidden="true"><use href="#i-inundada"></use></svg>Inundada</span></label>
+            <label class="opcion"><input type="radio" name="tipo" value="Desborde"><span><svg class="icono" aria-hidden="true"><use href="#i-desborde"></use></svg>Desborde</span></label>
+            <label class="opcion"><input type="radio" name="tipo" value="Lodo"><span><svg class="icono" aria-hidden="true"><use href="#i-lodo"></use></svg>Lodo</span></label>
+            <label class="opcion"><input type="radio" name="tipo" value="Socavón"><span><svg class="icono" aria-hidden="true"><use href="#i-socavon"></use></svg>Socavón</span></label>
+            <label class="opcion"><input type="radio" name="tipo" value="Poste o árbol caído"><span><svg class="icono" aria-hidden="true"><use href="#i-caido"></use></svg>Poste o árbol caído</span></label>
+            <label class="opcion"><input type="radio" name="tipo" value="Alcantarilla"><span><svg class="icono" aria-hidden="true"><use href="#i-alcantarilla"></use></svg>Alcantarilla</span></label>
+            <label class="opcion"><input type="radio" name="tipo" value="Otro"><span><svg class="icono" aria-hidden="true"><use href="#i-otro"></use></svg>Otro</span></label>
+          </div>
+          <p class="error" id="error-tipo" hidden></p>
+        </li>
+        <li class="paso" data-paso="4" hidden>
+          <h3 class="paso-titulo" tabindex="-1" id="titulo-gravedad">¿Se puede pasar?</h3>
+          <div class="gravedades" role="radiogroup" aria-labelledby="titulo-gravedad">
+            <label class="gravedad" data-gravedad="1"><input type="radio" name="gravedad" value="1"><span><svg class="icono" aria-hidden="true"><use href="#i-visto"></use></svg>Sí, con cuidado</span></label>
+            <label class="gravedad" data-gravedad="2"><input type="radio" name="gravedad" value="2"><span><svg class="icono" aria-hidden="true"><use href="#i-alerta"></use></svg>Con dificultad</span></label>
+            <label class="gravedad" data-gravedad="3"><input type="radio" name="gravedad" value="3"><span><svg class="icono" aria-hidden="true"><use href="#i-prohibido"></use></svg>No se puede</span></label>
+          </div>
+          <p class="error" id="error-gravedad" hidden></p>
+        </li>
+        <li class="paso" data-paso="5" hidden>
+          <h3 class="paso-titulo" tabindex="-1">Foto (opcional)</h3>
+          <label class="boton-foto" id="boton-foto"><input type="file" id="foto" accept="image/*" capture="environment"><svg class="icono" aria-hidden="true"><use href="#i-camara"></use></svg><span>Tomar foto</span></label>
+          <div class="vista-previa" id="vista-previa" hidden>
+            <img id="foto-imagen" alt="La foto que vas a enviar">
+            <button type="button" class="boton boton-claro" id="quitar-foto">Quitar foto</button>
+          </div>
+          <p class="error" id="error-foto" hidden></p>
+          <label class="campo-titulo" for="detalle">¿Algo más? (opcional)</label>
+          <textarea id="detalle" name="detalle" rows="2" maxlength="300"></textarea>
+          <p class="nota">No escribas nombres ni teléfonos de personas.</p>
+          <p class="resumen" id="resumen"></p>
+        </li>
+      </ol>
+      <!-- Lo último: el resultado -->
+      <div class="paso-final" id="paso-final" hidden>
+        <svg class="final-dibujo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><path class="final-visto" d="M36 62l16 16 34-36"/><path class="final-reloj" d="M60 34v28l18 11"/></svg>
+      </div>
+      <!-- Campo trampa: las personas no lo ven; los programas que llenan formularios sí -->
+      <div class="trampa" aria-hidden="true"><label for="sitio-web">No llenes este campo</label><input type="text" id="sitio-web" name="sitio" tabindex="-1" autocomplete="off"></div>
+      <p class="mensaje" id="mensaje-reporte" role="status"></p>
+    </div>
+
+    <div class="reportar-pie">
+      <button type="button" class="boton boton-coral" id="paso-siguiente">Siguiente<svg class="icono" aria-hidden="true"><use href="#i-seguir"></use></svg></button>
+      <button type="submit" class="boton boton-coral" id="enviar-reporte" hidden>Enviar reporte</button>
+      <button type="button" class="boton boton-coral" id="ver-en-el-mapa" hidden>Ver en el mapa</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Mensajes cortos, por ejemplo: "ya se envió tu reporte guardado" -->
 <p class="globo" id="globo" role="status" hidden></p>
 
 <footer class="pie">
+  <svg class="borde-olas" aria-hidden="true"><use href="#d-olas"></use></svg>
   <div class="ancho">
     <p class="pie-aviso"><strong>Las alertas de esta página son orientativas.</strong> No reemplazan los avisos oficiales de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.</p>
     <ul class="pie-enlaces">
@@ -327,6 +474,7 @@
     <p>Mar y clima: Open-Meteo. Temperatura normal del mar: NOAA. Mapa y ríos: colaboradores de OpenStreetMap.</p>
   </div>
 </footer>
+</div>
 
 </body>
 </html>

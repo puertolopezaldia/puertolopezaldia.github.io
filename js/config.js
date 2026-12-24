@@ -24,7 +24,8 @@ window.CONFIG = {
 
   // ---------- El lugar ----------
   CENTRO: { lat: -1.5597, lon: -80.8114 },     // Centro del mapa y punto del clima
-  ZOOM: 13,
+  ZOOM: 13,                    // al empezar se ve toda la zona
+  ZOOM_CALLES: 15,             // y al aparecer en la pantalla se acerca, para que se vean las calles
   PUNTO_MAR: { lat: -1.555, lon: -80.86 },     // Punto en el agua, frente al puerto
   ZONA: { sur: -1.75, oeste: -80.92, norte: -1.38, este: -80.62 },  // Solo se aceptan reportes aquí dentro
 

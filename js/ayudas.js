@@ -34,16 +34,17 @@ window.Ayudas = (function () {
     return el;
   }
 
-  // Los dibujos están al inicio de index.html, con id "i-nombre"
-  function icono(nombre) {
+  // Los dibujos están al inicio de index.html. Los íconos tienen id "i-nombre".
+  function dibujo(id, clase) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "icono");
+    svg.setAttribute("class", clase);
     svg.setAttribute("aria-hidden", "true");
     const uso = document.createElementNS("http://www.w3.org/2000/svg", "use");
-    uso.setAttribute("href", "#i-" + nombre);
+    uso.setAttribute("href", "#" + id);
     svg.append(uso);
     return svg;
   }
+  const icono = (nombre) => dibujo("i-" + nombre, "icono");
 
   // Solo se aceptan enlaces que empiecen con http
   const enlaceSeguro = (url) => (/^https?:\/\//i.test(url || "") ? url : null);
@@ -250,7 +251,7 @@ window.Ayudas = (function () {
     ? direccion + "/storage/v1/object/public/fotos/" + nombre : null);
 
   return {
-    $, crear, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
+    $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
     GRAVEDAD, VOTOS_PARA_OCULTAR,
     caja, pedir, traer, idNuevo,
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,

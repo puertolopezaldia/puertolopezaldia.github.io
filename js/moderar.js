@@ -313,7 +313,7 @@
       await cambiarReporte(r, { foto: null });
     }, "Foto borrada: " + r.calle);
 
-    const tarjeta = crear("li", { class: "reporte", "data-id": r.id },
+    const tarjeta = crear("li", { class: "reporte", "data-id": r.id, "data-gravedad": r.gravedad },
       crear("div", { class: "reporte-fila" },
         bola(r.gravedad),
         crear("div", { class: "reporte-texto" },
