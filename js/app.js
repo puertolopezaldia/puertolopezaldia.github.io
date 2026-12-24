@@ -12,11 +12,12 @@
    8. Reportes: lista, mapa y votos
    9. Formulario para reportar
   10. Fotos
-  11. Emergencia
-  12. Servicios y turismo
-  13. Directorio
-  14. Compartir por WhatsApp
-  15. Arranque
+  11. Reportes que esperan señal
+  12. Emergencia
+  13. Servicios y turismo
+  14. Directorio
+  15. Compartir por WhatsApp
+  16. Arranque
 
   Las funciones cortas que se repiten (crear, pedir, fechas...) están en js/ayudas.js
   y la regla de niveles en js/niveles.js.
@@ -515,7 +516,7 @@
     mapa.on("popupopen popupclose", (e) => lienzo.classList.toggle("con-ventana", e.type === "popupopen"));
     if (lugar) ponerLugar(lugar.lat, lugar.lon);
     pintarAlbergues();
-    pintarReportes();
+    pintarMarcas();
     cargarRios();
   }
 
@@ -602,6 +603,13 @@
   // justo al final y el celular lo envía otra vez: no es un problema.
   const yaExiste = (e) => !!e.datos && (e.datos.code === "23505" || e.datos.error === "Duplicate" || e.datos.statusCode === "409");
 
+  // ¿Vale la pena intentar otra vez más tarde? No, si la base revisó el dato y lo rechazó
+  // (42501 es "sin permiso"). Sí en lo demás: sin señal, base caída o saturada...
+  function esPasajero(e) {
+    const rechazado = [400, 403, 409, 413, 415, 422].includes(e.estado) || (e.datos && e.datos.code === "42501");
+    return !!(e.sinRed || e.malEscrito || (e.estado && !rechazado));
+  }
+
   // El celular tiene un número al azar. Se envía su huella (SHA-256), que solo
   // sirve para que no vote dos veces: no dice quién es nadie.
   async function miHuella() {
@@ -625,22 +633,30 @@
     negocios: () => supabase("/rest/v1/negocios?select=nombre,categoria,telefono,detalle&estado=eq.aprobado&order=nombre"),
     emergencia: async () => (await supabase("/rest/v1/emergencia?select=activa,titulo,mensaje&id=eq.1"))[0],
 
-    // Primero sube la foto y después el reporte. Devuelve { sinFoto: true } si la foto no se pudo subir.
-    async enviar(reporte, foto) {
-      const envio = { ...reporte };
-      if (foto) {
-        envio.foto = reporte.id + ".jpg";
-        try {
-          await subirFoto(envio.foto, foto.grande);
-          // La miniatura es para la lista: pesa unas 50 veces menos y cuida los datos del celular
-          await subirFoto(nombreMini(envio.foto), foto.mini).catch((e) => { if (e.sinRed) throw e; });
-        } catch (e) {
-          if (e.sinRed) throw e;
-          envio.foto = null;          // el aviso importa más que la foto
-        }
+    // Recibe { reporte, foto, guardado, avisado }. Primero va el aviso, que pesa poco y es
+    // lo urgente; después la foto. Se puede repetir sin miedo: si algo ya había llegado,
+    // la base lo reconoce por su número y no lo duplica.
+    async enviar(p, anotar) {
+      const foto = p.foto ? p.reporte.id + ".jpg" : null;
+      if (!p.avisado) {
+        const envio = { ...p.reporte, foto };
+        // Si estuvo guardado sin señal, se dice cuántos minutos esperó, para que la hora salga bien
+        const minutos = Math.min(4320, Math.floor((Date.now() - p.guardado) / 60000));
+        if (minutos > 0) envio.espera_min = minutos;
+        await supabase("/rest/v1/reportes", conDatos("POST", envio), null, 30000).catch((e) => { if (!yaExiste(e)) throw e; });
+        p.avisado = true;
+        await anotar(p);              // si se corta aquí, después solo falta la foto
       }
-      await supabase("/rest/v1/reportes", conDatos("POST", envio), null, 30000).catch((e) => { if (!yaExiste(e)) throw e; });
-      return { sinFoto: !!foto && !envio.foto };
+      if (!foto) return { sinFoto: false };
+      try {
+        await subirFoto(foto, p.foto.grande);
+        // La miniatura es para la lista: pesa unas 50 veces menos y cuida los datos del celular
+        await subirFoto(nombreMini(foto), p.foto.mini);
+        return { sinFoto: false };
+      } catch (e) {
+        if (esPasajero(e)) throw e;
+        return { sinFoto: true };     // la base no la aceptó: el aviso ya está, que es lo importante
+      }
     },
     // Devuelve false si este celular ya había votado
     async votar(id, tipo) {
@@ -668,7 +684,7 @@
     reportes: async () => enElCelular.todos().filter((r) => r.ya_bien - r.sigue < 3),
     negocios: async () => caja.leer("demo_negocios") || [],
     emergencia: async () => null,
-    async enviar(reporte, foto) {
+    async enviar({ reporte, foto }) {
       const nuevo = { ...reporte, creado: new Date().toISOString(), sigue: 0, ya_bien: 0 };
       if (foto) { nuevo.fotoGrande = await fotoATexto(foto.grande); nuevo.fotoMini = await fotoATexto(foto.mini); }
       const lista = [nuevo, ...enElCelular.todos()];
@@ -723,19 +739,30 @@
   const fotoGrande = (r) => r.fotoGrande || urlFoto(r.foto);
   const fotoMini = (r) => r.fotoMini || (r.foto && urlFoto(nombreMini(r.foto)));
 
+  function usarReportes(datos) {
+    estado.hayReportes = Array.isArray(datos);
+    estado.reportes = (estado.hayReportes ? datos : []).filter((x) =>
+      x && GRAVEDAD[x.gravedad] && esNumero(x.lat) && esNumero(x.lon) && Date.now() - new Date(x.creado) < UNA_SEMANA);
+  }
+
   async function cargarReportes() {
     const r = await leerAlmacen("reportes");
-    estado.hayReportes = !!r.datos;
-    estado.reportes = (Array.isArray(r.datos) ? r.datos : []).filter((x) =>
-      x && GRAVEDAD[x.gravedad] && esNumero(x.lat) && esNumero(x.lon) && Date.now() - new Date(x.creado) < UNA_SEMANA);
+    const antes = JSON.stringify([estado.hayReportes, estado.reportes]);
+    usarReportes(r.datos);
     const aviso = $("reportes-aviso");
     aviso.hidden = !r.viejo;
     aviso.textContent = r.datos
       ? "No pudimos buscar reportes nuevos. Estos son " + cuandoFue(r.momento) + "."
       : "No pudimos cargar los reportes. " + queHacer(r);
-    pintarReportes();
+    // Si nada cambió no se redibuja, para no interrumpir a quien está leyendo
+    if (JSON.stringify([estado.hayReportes, estado.reportes]) === antes) refrescarHoras(); else pintarReportes();
     pintarEmergencia();
     pintarCompartir();
+  }
+
+  const horaDe = (id) => document.querySelectorAll('[data-cuando="' + CSS.escape(id) + '"]');
+  function refrescarHoras() {
+    for (const r of estado.reportes) for (const el of horaDe(r.id)) el.textContent = mayuscula(cuandoYCuantos(r));
   }
 
   function pintarReportes() {
@@ -822,7 +849,7 @@
   // Cambia los botones en la lista y en la ventana del mapa, sin redibujar todo
   function refrescarVoto(r, mensaje) {
     for (const el of document.querySelectorAll('[data-votos="' + CSS.escape(r.id) + '"]')) el.replaceWith(botonesVoto(r, mensaje));
-    for (const el of document.querySelectorAll('[data-cuando="' + CSS.escape(r.id) + '"]')) el.textContent = mayuscula(cuandoYCuantos(r));
+    refrescarHoras();
   }
 
   async function votar(r, tipo) {
@@ -947,27 +974,47 @@
     if (faltan) { decir("mensaje-reporte", "mal", "Espera " + faltan + " segundos para enviar otro reporte."); return; }
 
     const reporte = { id: idNuevo(), ...lugar, calle, tipo, gravedad, detalle: campos.detalle.value.trim() || null };
+    const p = { id: reporte.id, reporte, foto: fotoLista, guardado: Date.now(), avisado: false };
     const boton = $("enviar-reporte");
     boton.disabled = true;
-    decir("mensaje-reporte", "espera", "Enviando…");
-    try {
-      const r = await almacen.enviar(reporte, fotoLista);
+    decir("mensaje-reporte", "espera", p.foto ? "Enviando. La foto puede tardar un poco…" : "Enviando…");
+    enCurso.add(p.id);
+    // Antes de enviarlo se guarda, por si se va la señal o se cierra la página a medio camino
+    const enCola = conSupabase && await guardarEnCola(p);
+    const terminar = (tipoMensaje, texto) => {
       caja.guardar("ultimo_reporte", Date.now());
       vaciarFormulario();
-      decir("mensaje-reporte", "bien", gracias + (r.sinFoto ? " La foto no se pudo subir." : ""));
+      decir("mensaje-reporte", tipoMensaje, texto);
+    };
+    try {
+      const r = await almacen.enviar(p, enCola ? guardarEnCola : () => {});
+      if (enCola) await quitarDeCola(p.id);
+      terminar("bien", gracias + (r.sinFoto ? " La foto no se pudo subir." : ""));
       await cargarReportes();
     } catch (e) {
-      decir("mensaje-reporte", "mal", porQueFallo(e));
+      const cuando = e.sinRed ? " Se enviará cuando vuelva la señal." : " Se enviará en unos minutos.";
+      if (p.avisado) {
+        terminar("bien", gracias + (enCola ? " La foto quedó guardada." + cuando : " La foto no se pudo subir."));
+        await cargarReportes();
+      } else if (esPasajero(e) && enCola) {
+        terminar("espera", porQueFallo(e) + " Tu reporte quedó guardado en este celular." + cuando);
+      } else {
+        // La base no aceptó los datos, o el celular no pudo guardarlo: no se borra lo escrito
+        if (enCola) await quitarDeCola(p.id);
+        decir("mensaje-reporte", "mal", porQueFallo(e) + (esPasajero(e) ? " No cierres la página e intenta otra vez en unos minutos." : ""));
+      }
     } finally {
+      enCurso.delete(p.id);
       boton.disabled = false;
+      pintarPendientes();
     }
   }
 
   // Explica en palabras simples por qué no se pudo enviar algo
   function porQueFallo(e) {
-    if (e.sinRed) return "No hay señal. Intenta otra vez en unos minutos.";
-    if (e.estado === 429) return "Hay demasiados envíos en este momento. Intenta en un minuto.";
-    if (e.estado >= 500) return "El servicio no responde. Intenta en unos minutos.";
+    if (e.sinRed) return "No hay señal.";
+    if (e.estado === 429) return "Hay demasiados envíos en este momento.";
+    if (esPasajero(e)) return "El servicio no responde.";
     return "No se pudo enviar. Revisa los datos e intenta otra vez.";
   }
 
@@ -1034,7 +1081,81 @@
     mostrarError("foto");
   }
 
-  /* ========== 11. EMERGENCIA ========== */
+  /* ========== 11. REPORTES QUE ESPERAN SEÑAL ========== */
+
+  /*
+    Se guardan en IndexedDB, un almacén del navegador donde sí caben las fotos.
+    Se intenta enviarlos al abrir la página, cuando vuelve la señal y cada minuto.
+  */
+  const TRES_DIAS = 3 * 24 * 60 * 60 * 1000;
+  const enCurso = new Set();          // los que se están enviando en este momento
+  let vaciando = false, hayPendientes = false;
+
+  function almacenCola(modo, accion) {
+    return new Promise((listo, fallo) => {
+      const pedido = indexedDB.open("plad", 1);
+      pedido.onupgradeneeded = () => pedido.result.createObjectStore("cola", { keyPath: "id" });
+      pedido.onerror = () => fallo(pedido.error);
+      pedido.onsuccess = () => {
+        const bd = pedido.result, t = bd.transaction("cola", modo);
+        const r = accion(t.objectStore("cola"));
+        t.oncomplete = () => { bd.close(); listo(r.result); };
+        t.onabort = () => { bd.close(); fallo(t.error); };
+      };
+    });
+  }
+  // Si el navegador no deja guardar (por ejemplo, en modo incógnito), estas dos no fallan
+  const guardarEnCola = (p) => almacenCola("readwrite", (c) => c.put(p)).then(() => true, () => false);
+  const quitarDeCola = (id) => almacenCola("readwrite", (c) => c.delete(id)).catch(() => {});
+  const verCola = () => almacenCola("readonly", (c) => c.getAll()).catch(() => []);
+
+  async function pintarPendientes() {
+    const lista = (await verCola()).filter((p) => !enCurso.has(p.id));
+    hayPendientes = lista.length > 0;
+    $("pendientes").hidden = !hayPendientes;
+    $("pendientes-lista").replaceChildren(...lista.map((p) =>
+      crear("li", null, (p.avisado ? "La foto de " : p.reporte.tipo + ": ") + p.reporte.calle)));
+  }
+
+  async function enviarPendientes() {
+    if (!conSupabase || vaciando) return;
+    vaciando = true;
+    const calles = (lista) => lista.map((p) => p.reporte.calle).join(", ");
+    const enviados = [], rechazados = [], vencidos = [];
+    for (const p of (await verCola()).sort((a, b) => a.guardado - b.guardado)) {
+      if (enCurso.has(p.id)) continue;
+      // Avisar de una calle inundada hace más de tres días ya no ayuda a nadie
+      if (Date.now() - p.guardado > TRES_DIAS) { await quitarDeCola(p.id); if (!p.avisado) vencidos.push(p); continue; }
+      try {
+        await almacen.enviar(p, guardarEnCola);
+        enviados.push(p);
+      } catch (e) {
+        if (esPasajero(e)) break;     // todavía no se puede: queda para después
+        rechazados.push(p);
+      }
+      await quitarDeCola(p.id);
+    }
+    vaciando = false;
+    await pintarPendientes();
+    if (enviados.length) cargarReportes();
+    avisar([
+      enviados.length && "Listo: ya se envió lo que tenías guardado (" + calles(enviados) + ").",
+      rechazados.length && "No se pudo enviar lo que tenías guardado (" + calles(rechazados) + "). Escríbelo otra vez.",
+      vencidos.length && "Pasaron más de tres días sin señal y ya no se envió: " + calles(vencidos) + "."
+    ].filter(Boolean).join(" "), rechazados.length || vencidos.length ? "mal" : "bien");
+  }
+
+  // Un mensaje que aparece abajo por unos segundos, en cualquier parte de la página
+  let relojAviso = null;
+  function avisar(texto, tipo) {
+    if (!texto) return;
+    decir("globo", tipo, texto);
+    $("globo").hidden = false;
+    clearTimeout(relojAviso);
+    relojAviso = setTimeout(() => { $("globo").hidden = true; }, 12000);
+  }
+
+  /* ========== 12. EMERGENCIA ========== */
 
   // Los albergues salen siempre de datos.json, porque son datos verificados
   const albergues = () => ((manual().emergencia || {}).albergues || []).filter((a) => a && a.nombre);
@@ -1076,7 +1197,7 @@
           : estado.hayReportes === false ? "No pudimos cargar los reportes. Pregunta antes de salir." : "Buscando reportes…")]));
   }
 
-  /* ========== 12. SERVICIOS Y TURISMO ========== */
+  /* ========== 13. SERVICIOS Y TURISMO ========== */
 
   // "8:00" → "08:00". Si no parece una hora, devuelve null.
   const arreglarHora = (t) => (/^\d{1,2}:\d{2}$/.test(t || "") ? t.padStart(5, "0") : null);
@@ -1144,7 +1265,7 @@
       crear("article", { class: "turismo-lugar" }, crear("h3", null, t.titulo), crear("p", null, t.texto))));
   }
 
-  /* ========== 13. DIRECTORIO ========== */
+  /* ========== 14. DIRECTORIO ========== */
 
   const CATEGORIAS = ["Mototaxi", "Pescado y mariscos", "Gasfitero", "Electricista", "Tienda", "Restaurante", "Hospedaje", "Tours", "Otro"];
   let categoriaElegida = "";
@@ -1227,11 +1348,11 @@
       decir("mensaje-negocio", "bien", gracias);
       if (!conSupabase) await cargarNegocios();
     } catch (e) {
-      decir("mensaje-negocio", "mal", porQueFallo(e));
+      decir("mensaje-negocio", "mal", porQueFallo(e) + (esPasajero(e) ? " Intenta otra vez en unos minutos." : ""));
     }
   }
 
-  /* ========== 14. COMPARTIR POR WHATSAPP ========== */
+  /* ========== 15. COMPARTIR POR WHATSAPP ========== */
 
   // Aquí sí van emojis: es un mensaje de WhatsApp, no la página
   function textoParaCompartir() {
@@ -1255,7 +1376,7 @@
     $("compartir").href = "https://wa.me/?text=" + encodeURIComponent(textoParaCompartir());
   }
 
-  /* ========== 15. ARRANQUE ========== */
+  /* ========== 16. ARRANQUE ========== */
 
   function pintarTiempo() {
     pintarCabecera();
@@ -1272,14 +1393,44 @@
     pintarTurismo();
   }
 
+  // Con mala señal, lo nuevo puede tardar: primero se muestra lo último que quedó guardado
+  function pintarGuardado() {
+    const leer = (clave) => (caja.leer(clave) || {}).datos;
+    const servicios = leer("manual");
+    if (servicios) estado.manual = { datos: servicios, viejo: true };
+    if (conSupabase) {
+      estado.emergencia = leer("emergencia") || null;
+      estado.negocios = leer("negocios") || [];
+      if (leer("reportes")) { usarReportes(leer("reportes")); pintarReportes(); }
+    }
+    if (servicios || estado.emergencia) pintarTodo();
+  }
+
   let ultimaVez = 0;
   function actualizar() {
     ultimaVez = Date.now();
+    enviarPendientes();
     return Promise.all([cargarManual(), cargarTiempo(), cargarEmergencia(), cargarReportes(), cargarNegocios()]);
   }
-  // Al volver a la página se buscan datos nuevos si ya pasaron 5 minutos
+  // Cada minuto y al volver a la página: datos nuevos si pasaron 5 minutos, y lo que falte enviar
   function actualizarSiHaceFalta() {
-    if (!document.hidden && Date.now() - ultimaVez > 5 * 60000) actualizar();
+    if (document.hidden) return;
+    if (Date.now() - ultimaVez > 5 * 60000) actualizar();
+    else if (hayPendientes) enviarPendientes();
+  }
+
+  // Prepara sw.js, que guarda la página para abrirla sin señal
+  async function prepararSinConexion() {
+    if (!("serviceWorker" in navigator)) return;
+    const primeraVez = !navigator.serviceWorker.controller;
+    try {
+      await navigator.serviceWorker.register("sw.js");
+      if (!primeraVez) return;
+      const listo = await navigator.serviceWorker.ready;
+      listo.active.postMessage({ mosaicos: [...document.querySelectorAll("img.leaflet-tile")].map((i) => i.src) });
+    } catch (error) {
+      console.warn("La página no se podrá abrir sin señal:", error);
+    }
   }
 
   // Formularios y botones
@@ -1288,6 +1439,7 @@
   $("usar-ubicacion").addEventListener("click", usarMiUbicacion);
   $("foto").addEventListener("change", elegirFoto);
   $("quitar-foto").addEventListener("click", quitarFoto);
+  $("enviar-pendientes").addEventListener("click", enviarPendientes);
   $("reportes-mas").addEventListener("click", () => {
     verTodos = true;
     pintarReportes();
@@ -1307,8 +1459,11 @@
   new IntersectionObserver(([f]) => { $("flotante").hidden = f.isIntersecting; }, { rootMargin: "-12% 0px" }).observe(formulario);
 
   pintarAvisoDemo();
+  pintarGuardado();
+  pintarPendientes();
   actualizar();
   iniciarMapa();
+  if (document.readyState === "complete") prepararSinConexion(); else window.addEventListener("load", prepararSinConexion);
   document.addEventListener("visibilitychange", actualizarSiHaceFalta);
   window.addEventListener("online", actualizar);
   setInterval(actualizarSiHaceFalta, 60000);

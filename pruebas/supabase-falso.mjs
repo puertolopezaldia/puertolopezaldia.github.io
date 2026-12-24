@@ -50,13 +50,16 @@ export async function crearSupabase() {
     pedidos: [],                // todo lo que se pidió: { metodo, ruta, cuerpo, rol }
     correos: [],                // enlaces mágicos enviados
     fallar: null,               // función (pedido) → código HTTP, para simular caídas
+    cortado: false,             // true: no hay internet
+    cortarSi: null,             // función (pedido) → true si la señal se corta antes de que llegue
+    perderRespuesta: null,      // función (pedido) → true si llega, pero se corta antes de la respuesta
     desfase: 0,                 // diferencia entre el reloj de la prueba y el de verdad
     tokens: new Map([["token-moderadora", MODERADORA], ["token-vecino", VECINO]]),
 
     // Deja todo vacío para la siguiente prueba
     async limpiar() {
       await bd.exec("truncate public.reportes, public.votos, public.negocios, public.push_suscripciones, public.estado_alertas restart identity cascade; delete from storage.objects; update public.emergencia set activa = false, titulo = '', mensaje = '';");
-      s.fotos.clear(); s.pedidos.length = 0; s.correos.length = 0; s.fallar = null; s.desfase = 0;
+      s.fotos.clear(); s.pedidos.length = 0; s.correos.length = 0; s.fallar = null; s.desfase = 0; s.cortado = false; s.cortarSi = null; s.perderRespuesta = null;
       s.tokens = new Map([["token-moderadora", MODERADORA], ["token-vecino", VECINO]]);
     },
     // Agrega un reporte de hace unas horas, sin pasar por la página
@@ -194,7 +197,9 @@ export async function conectar(destino, s) {
   await destino.route(URL_FALSA + "/**", async (ruta) => {
     if (s.cortado) return ruta.abort("internetdisconnected");
     const p = ruta.request();
+    if (s.cortarSi && s.cortarSi(p)) return ruta.abort("connectionreset");
     const r = await s.atender({ metodo: p.method(), url: p.url(), cabeceras: await p.allHeaders(), cuerpo: p.postDataBuffer() });
+    if (s.perderRespuesta && s.perderRespuesta(p)) return ruta.abort("connectionreset");       // llegó, pero el celular no se entera
     return ruta.fulfill({
       status: r.estado, body: r.cuerpo,
       headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", ...(r.tipo && { "content-type": r.tipo }) }

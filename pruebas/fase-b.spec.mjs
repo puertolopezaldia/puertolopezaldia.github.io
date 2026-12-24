@@ -255,17 +255,32 @@ test("sin permiso de ubicación dice qué hacer", async ({ page, abrir }) => {
   await expect(page.locator("#usar-ubicacion")).toBeEnabled();
 });
 
-test("si la base no responde o está saturada, lo dice y no se pierde lo escrito", async ({ page, abrir, supabase }) => {
+for (const [codigo, razon] of [[503, "El servicio no responde."], [429, "Hay demasiados envíos en este momento."]]) {
+  test("si la base responde " + codigo + ", el reporte queda guardado y se envía después", async ({ page, abrir, supabase }) => {
+    const s = await abrir({ supabase }); await listo(page);
+    s.cortado = true;                     // el navegador anota los errores 4xx y 5xx en la consola
+    await llenar(page);
+    supabase.fallar = (p) => (p.metodo === "POST" ? codigo : 0);
+    await enviar(page);
+    await expect(mensaje(page)).toHaveText(razon + " Tu reporte quedó guardado en este celular. Se enviará en unos minutos.");
+    await expect(page.locator("#pendientes")).toContainText("Inundada: Calle de prueba, frente al parque");
+    supabase.fallar = null;
+    await page.getByRole("button", { name: "Enviar ahora" }).click();
+    await expect(page.locator("#globo")).toHaveText("Listo: ya se envió lo que tenías guardado (Calle de prueba, frente al parque).");
+    await expect(page.locator("#pendientes")).toBeHidden();
+    await expect(filas(page)).toHaveCount(1);
+  });
+}
+
+test("si la base rechaza el dato, lo dice, no lo guarda y no borra lo escrito", async ({ page, abrir, supabase }) => {
   const s = await abrir({ supabase }); await listo(page);
-  s.cortado = true;                       // el navegador anota los errores 4xx y 5xx en la consola
+  s.cortado = true;
   await llenar(page);
-  supabase.fallar = (p) => (p.metodo === "POST" ? 503 : 0);
+  supabase.fallar = (p) => (p.metodo === "POST" ? 400 : 0);
   await enviar(page);
-  await expect(mensaje(page)).toHaveText("El servicio no responde. Intenta en unos minutos.");
+  await expect(mensaje(page)).toHaveText("No se pudo enviar. Revisa los datos e intenta otra vez.");
   await expect(page.locator("#calle")).toHaveValue("Calle de prueba, frente al parque");
-  supabase.fallar = (p) => (p.metodo === "POST" ? 429 : 0);
-  await enviar(page);
-  await expect(mensaje(page)).toHaveText("Hay demasiados envíos en este momento. Intenta en un minuto.");
+  await expect(page.locator("#pendientes")).toBeHidden();
   supabase.fallar = null;
   await enviar(page);
   await expect(filas(page)).toHaveCount(1);
@@ -275,11 +290,13 @@ test("si solo falla la foto, el aviso se envía igual y lo dice", async ({ page,
   const foto = await crearFoto(page, 600, 400);
   const s = await abrir({ supabase }); await listo(page);
   s.cortado = true;
-  supabase.fallar = (p) => (p.ruta.startsWith("/storage") ? 500 : 0);
+  supabase.fallar = (p) => (p.ruta.startsWith("/storage") ? 400 : 0);
   await llenar(page, { foto });
   await enviar(page);
   await expect(mensaje(page)).toHaveText("Gracias. Tu reporte ya está en el mapa. La foto no se pudo subir.");
-  expect((await supabase.bd.query("select foto from public.reportes")).rows).toEqual([{ foto: null }]);
+  await expect(filas(page)).toHaveCount(1);
+  await expect(filas(page).locator("img")).toHaveCount(0);           // la foto que no llegó no deja un hueco
+  await expect(page.locator("#pendientes")).toBeHidden();
 });
 
 test("la foto se puede quitar, y un archivo que no es foto da un mensaje claro", async ({ page, abrir }) => {

@@ -36,6 +36,9 @@ export async function simular(destino, pagina, opciones = {}) {
   const s = { fallas: new Set(opciones.fallas || []), errores: [], desconocidas: [], pedidos: [], permitirErrores: [], ...opciones, manual: opciones.manual || leerJSON("manual.json") };
   s.fallas = new Set(opciones.fallas || []);
 
+  // Todas las respuestas simuladas se cortan juntas cuando la prueba apaga internet
+  const rutear = (que, atender) => destino.route(que, (ruta) => (s.sinInternet ? ruta.abort("internetdisconnected") : atender(ruta)));
+
   const servicio = (nombre, contenido) => async (ruta) => {
     s.pedidos.push(nombre);
     if (s.fallas.has(nombre)) return ruta.abort("internetdisconnected");
@@ -43,25 +46,25 @@ export async function simular(destino, pagina, opciones = {}) {
     return responder(ruta, typeof contenido === "function" ? contenido(ruta.request()) : contenido);
   };
   // Lo que no esté en esta lista se anota y se bloquea
-  await destino.route((url) => url.hostname !== "localhost", (ruta) => { s.desconocidas.push(ruta.request().url()); return ruta.abort(); });
-  await destino.route("https://unpkg.com/leaflet@1.9.4/dist/*", (ruta) => {
+  await rutear((url) => url.hostname !== "localhost", (ruta) => { s.desconocidas.push(ruta.request().url()); return ruta.abort(); });
+  await rutear("https://unpkg.com/leaflet@1.9.4/dist/*", (ruta) => {
     if (s.fallas.has("leaflet")) return ruta.abort("internetdisconnected");
     const archivo = path.basename(new URL(ruta.request().url()).pathname);
     return ruta.fulfill({ status: 200, path: path.join(AQUI, "node_modules/leaflet/dist", archivo), headers: { ...CORS, "content-type": archivo.endsWith(".css") ? "text/css" : "text/javascript" } });
   });
-  await destino.route("https://tile.openstreetmap.org/**", (ruta) => {
+  await rutear("https://tile.openstreetmap.org/**", (ruta) => {
     s.pedidos.push("mosaico");
     return s.fallas.has("mosaicos") ? ruta.abort("internetdisconnected")
       : ruta.fulfill({ status: 200, body: MOSAICO, headers: { ...CORS, "content-type": "image/png", "cache-control": "max-age=604800" } });
   });
-  await destino.route("https://api.open-meteo.com/**", servicio("clima", () => s.clima || leer("clima.json")));
-  await destino.route("https://marine-api.open-meteo.com/**", (ruta) => (ruta.request().url().includes("wave_height")
+  await rutear("https://api.open-meteo.com/**", servicio("clima", () => s.clima || leer("clima.json")));
+  await rutear("https://marine-api.open-meteo.com/**", (ruta) => (ruta.request().url().includes("wave_height")
     ? servicio("mar", () => s.mar || leer("mar.json")) : servicio("marExtra", leer("mar_opcional.json")))(ruta));
-  await destino.route("https://overpass-api.de/**", servicio("rios", leer("rios.json")));
-  await destino.route("**/PuertoLopez/datos.json", (ruta) => (s.fallas.has("manual") ? ruta.abort("internetdisconnected") : responder(ruta, s.manual)));
+  await rutear("https://overpass-api.de/**", servicio("rios", leer("rios.json")));
+  await rutear("**/PuertoLopez/datos.json", (ruta) => (s.fallas.has("manual") ? ruta.abort("internetdisconnected") : responder(ruta, s.manual)));
   if (opciones.config) {
     const original = fs.readFileSync(path.join(RAIZ, "js/config.js"), "utf8");
-    await destino.route("**/js/config.js", (ruta) => ruta.fulfill({
+    await rutear("**/js/config.js", (ruta) => ruta.fulfill({
       status: 200, headers: { "content-type": "text/javascript; charset=utf-8" },
       body: original + "\nObject.assign(window.CONFIG, " + JSON.stringify(opciones.config) + ");"
     }));
@@ -77,6 +80,14 @@ export async function simular(destino, pagina, opciones = {}) {
   return s;
 }
 
+// Apaga o prende internet como en la vida real: ni la página ni sw.js pueden salir
+export async function internet(context, s, prendido) {
+  s.cortado = true;                          // desde aquí se aceptan los avisos de red en la consola
+  s.sinInternet = !prendido;
+  if (s.supabase) s.supabase.cortado = !prendido;
+  await context.setOffline(!prendido);
+}
+
 // Anota cualquier error que aparezca en la consola
 export function vigilar(pagina, s) {
   pagina.on("console", (m) => { if (m.type() === "error") s.errores.push(m.text()); });
@@ -86,7 +97,7 @@ export function vigilar(pagina, s) {
 // La consola debe quedar limpia. Cuando la prueba corta internet a propósito,
 // el navegador anota "Failed to load resource": eso es lo único que se acepta.
 export function revisarConsola(s) {
-  const graves = s.errores.filter((t) => !(s.cortado && /Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(t)));
+  const graves = s.errores.filter((t) => !(s.cortado && /Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(t)));
   expect(graves, "errores en la consola").toEqual([]);
   expect(s.desconocidas, "pedidos a sitios no previstos").toEqual([]);
 }
@@ -100,7 +111,7 @@ export const test = base.extend({
   abrir: async ({ page }, usar) => {
     let s = null;
     await usar(async (opciones = {}) => {
-      s = await simular(page, page, opciones);
+      s = await simular(page.context(), page, opciones);
       s.cortado = !!(opciones.fallas && opciones.fallas.length);
       await page.goto(opciones.ruta || "./");
       if (!opciones.sinEsperar) await expect(page.locator("#estado-datos")).toHaveText(/Actualizado hoy|sin conexión|No pudimos|no se pudo|Falta una parte/);

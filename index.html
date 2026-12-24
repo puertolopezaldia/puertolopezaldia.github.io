@@ -195,6 +195,11 @@
 
         <div class="recientes" id="calles">
           <h3>Reportes recientes</h3>
+          <div class="aviso aviso-amarillo pendientes" id="pendientes" hidden>
+            <p>Guardado en este celular. Se enviará cuando vuelva la señal:</p>
+            <ul id="pendientes-lista"></ul>
+            <button type="button" class="boton boton-claro" id="enviar-pendientes">Enviar ahora</button>
+          </div>
           <p class="aviso aviso-gris" id="reportes-aviso" hidden></p>
           <ul class="reportes" id="reportes-lista"></ul>
           <button type="button" class="boton boton-claro boton-ancho" id="reportes-mas" hidden></button>
@@ -281,6 +286,8 @@
 
 <!-- Se esconde cuando el formulario ya está a la vista -->
 <a class="flotante" id="flotante" href="#reportar">Reportar calle</a>
+<!-- Mensajes cortos, por ejemplo: "ya se envió tu reporte guardado" -->
+<p class="globo" id="globo" role="status" hidden></p>
 
 <footer class="pie">
   <div class="ancho">

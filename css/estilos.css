@@ -429,7 +429,17 @@ legend { padding: 0; }
   font-size: 1.125rem; font-weight: 800; text-decoration: none; box-shadow: 0 3px 12px rgb(0 0 0 / .35);
 }
 
+/* Mensaje corto que aparece abajo unos segundos */
+.globo {
+  position: fixed; left: 16px; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 1060;
+  max-width: 460px; margin: 0 auto; padding: 14px 18px; border: 2px solid #fff; border-radius: 12px;
+  background: #0f5c33; color: #fff; font-weight: 700; box-shadow: 0 3px 14px rgb(0 0 0 / .4);
+}
+.globo[data-tipo="mal"] { background: #8f1526; }
+
 /* ===== 11. REPORTES RECIENTES ===== */
+.recientes .aviso { margin-bottom: 14px; }
+.pendientes ul { margin: 6px 0 12px; padding-left: 20px; list-style: disc; font-weight: 700; overflow-wrap: anywhere; }
 .calles { display: grid; gap: 28px; }
 .calles > * { min-width: 0; }
 .aviso:not([hidden]) + .calles { margin-top: 16px; }
