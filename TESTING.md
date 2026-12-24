@@ -2,7 +2,7 @@
 
 Revisión del 24 de diciembre de 2026.
 
-**En corto:** todos los criterios pasan con datos de prueba. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/) y conectada a Supabase. Con servicios reales, en una computadora, se probaron el clima, el mar, los ríos, el mapa, los reportes con foto, los votos y las alertas. **Falta probar con cuentas y celulares de verdad:** el panel de moderadores, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
+**En corto:** todos los criterios pasan con datos de prueba. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/) y conectada a Supabase. Con servicios reales, en una computadora, se probaron el clima, el mar, los ríos, el mapa, los reportes con foto, los votos, la entrada al panel y las alertas. **Falta probar con cuentas y celulares de verdad:** las alertas automáticas, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
@@ -52,9 +52,9 @@ Revisión del 24 de diciembre de 2026.
 
 | Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
 |---|---|---|---|
-| Sin sesión muestra el formulario; con un token simulado, el panel | Sí | También con enlaces vencidos y con sesiones que se renuevan solas | Recibir el enlace en un correo real |
-| Resuelto, Falso, Aprobar y Activar emergencia envían el PATCH correcto | Sí | Se revisa lo que se envía, lo que queda en la base y lo que después ve la página pública | Hacerlo en el Supabase real |
-| Quien no es moderador ve las instrucciones | Sí | Y entra cuando le dan permiso | Con un segundo correo real |
+| Sin sesión muestra el formulario; con un token simulado, el panel | Sí | También con enlaces vencidos y con sesiones que se renuevan solas. Con el Supabase real, el enlace llegó al correo y abrió el panel | Dejar el panel abierto más de una hora y seguir trabajando |
+| Resuelto, Falso, Aprobar y Activar emergencia envían el PATCH correcto | Sí | Se revisa lo que se envía, lo que queda en la base y lo que después ve la página pública. En el Supabase real se probó Falso | Probar los otros tres en el Supabase real |
+| Quien no es moderador ve las instrucciones | Sí | Y entra cuando le dan permiso. También con un correo real | Con el correo de otra persona del equipo |
 
 ### Fase E: alertas
 
@@ -114,6 +114,7 @@ El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real r
 | Envío de fotos desde WebKit y Firefox | Se enviaron de verdad a un servidor de esta computadora: directo, después de esperar sin señal y en modo privado | Llegan completas y sin datos ocultos |
 | Supabase, la base | Se ejecutó `supabase.sql` en el proyecto real y se revisó cómo quedó | Las 7 tablas con candado, y la carpeta de fotos con sus límites |
 | Supabase, los reportes | Se envió un reporte con una foto de 2400 px desde el motor de Android y se abrió la página en el del iPhone, donde también se votó | Se ve en la lista y en el mapa. La foto quedó en 173 KB, mide 960×1280 y no lleva datos ocultos. Al repetir el voto, la base lo rechaza |
+| Supabase, el panel | Se pidió el enlace con un correo real, se dio el permiso con las líneas que muestra el panel y se tocó Falso en el reporte de prueba | El enlace llegó y abrió el panel. El reporte salió de la página y su foto se borró |
 | Supabase, los candados | Con la clave pública se intentó cambiar y borrar el reporte, tocar la emergencia, aprobar un negocio, y borrar y cambiar la foto. También ver quién votó, los moderadores y los celulares con alertas | No permitió nada de eso |
 | GitHub Pages | Se abrió la página publicada en el motor de Android y en el del iPhone. En el de Android, también sin señal | Abre completa, con HTTPS y sin errores |
 | GitHub Actions | Se ejecutó una vez la revisión de alertas, a mano y sin Supabase conectado | Todos los pasos en verde. Avisa que falta configurar Supabase |
@@ -133,7 +134,7 @@ Hazlo en este orden, a medida que sigues el [README](README.md):
 | 3 | Reporte con foto | Envía uno desde un celular, con la cámara | Se ve en otro celular, con la foto |
 | 4 | Reporte sin señal | En modo avión, envía un reporte con foto. Después quita el modo avión | Se envía solo y lo avisa |
 | 5 | Votos | Vota por el mismo reporte desde dos celulares | Cada celular vota una sola vez |
-| 6 | Panel | Paso 6. Prueba Resuelto, Falso, Aprobar y la emergencia | El cambio se ve en la página pública |
+| 6 | Panel | Paso 6. Prueba Resuelto, Aprobar y la emergencia | El cambio se ve en la página pública |
 | 7 | Correos con Gmail | Paso 6, «Correos para los moderadores» | El enlace le llega a alguien que no está en tu Supabase |
 | 8 | Revisión automática | Paso 4.3 | Sale en verde en **Actions**, y después hay una cada media hora |
 | 9 | Alerta en un Android | Paso 4.3, con la página cerrada y el celular bloqueado | Llega. Al tocarla se abre la página |
