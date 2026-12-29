@@ -164,7 +164,9 @@ El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real r
 | GitHub Pages | Se abrió la página publicada en el motor de Android y en el del iPhone. En el de Android, también sin señal | Abre completa, con HTTPS y sin errores |
 | GitHub Actions | Se ejecutó la revisión de alertas con Supabase conectado, a mano y en su horario | Todos los pasos en verde. Guarda los niveles y la copia del pronóstico que usa la página si Open-Meteo falla |
 
-Falta ver que las revisiones salgan solas cada media hora: con el horario de GitHub salen entre 3 y 6 al día. Para eso es la llave del paso 4.4 del [README](README.md).
+El 29 de diciembre de 2026 se puso la llave del paso 4.4 del [README](README.md) y la revisión de las 16:30 salió sola, a la hora en punto. Antes, con el horario de GitHub, salían entre 3 y 6 al día.
+
+**Falta ver una alerta en un celular.** Se enviaron dos pruebas al único celular suscrito: Google las aceptó, pero la primera no se vio en la pantalla y la segunda está sin confirmar.
 
 ---
 
