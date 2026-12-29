@@ -7,7 +7,7 @@
    3. Cifras y gráfico
    4. Reportes
    5. Negocios
-   6. Canales que dibujan los vecinos
+   6. Canales y quebradas (se dibujan con js/canales.js)
    7. Modo emergencia
    8. Arranque
 
@@ -22,13 +22,13 @@
 
   const {
     $, crear, icono, bola, botonLlamar, enlaceWhatsApp, decir, avisar, preguntar, GRAVEDAD, VOTOS_PARA_OCULTAR,
-    dos, mayuscula, enEcuador, textoFecha, hoy, sumarDias, nombreDia, fechaCorta, haceCuanto, largoEnPalabras,
+    dos, mayuscula, enEcuador, textoFecha, hoy, sumarDias, nombreDia, fechaCorta, haceCuanto, largoEnPalabras, lineaValida,
     conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
   } = window.Ayudas;
 
   const estado = {
     reportes: [], negocios: [], cauces: [], emergencia: null, celulares: null, alertas: null,
-    verReportes: "abierto", verNegocios: "pendiente", verCanales: "pendiente", cuantos: 50
+    verReportes: "abierto", verNegocios: "pendiente", verCanales: "aprobado", cuantos: 50
   };
 
   function mostrar(pantalla) {
@@ -163,7 +163,7 @@
 
   function porQueFallo(e) {
     if (e.sinRed) return "No hay señal. No se guardó: intenta otra vez.";
-    if (e.sinPermiso) return "No se guardó. Tu correo ya no tiene permiso de moderador.";
+    if (e.sinPermiso || e.estado === 403) return "No se guardó. Tu correo ya no tiene permiso de moderador.";
     return "No se pudo guardar. Intenta en unos minutos.";
   }
 
@@ -174,7 +174,7 @@
     const partes = {
       reportes: () => todas("/rest/v1/reportes?select=id,creado,espera_min,lat,lon,calle,tipo,gravedad,detalle,foto,estado,falso,votos(tipo)&creado=gte." + hace7 + "&order=creado.desc"),
       negocios: () => todas("/rest/v1/negocios?select=id,creado,nombre,categoria,telefono,detalle,estado&estado=in.(pendiente,aprobado)&order=creado.desc"),
-      cauces: () => todas("/rest/v1/cauces?select=id,creado,tipo,nombre,puntos,estado&estado=in.(pendiente,aprobado)&order=creado.desc"),
+      cauces: () => todas("/rest/v1/cauces?select=id,creado,tipo,nombre,puntos,estado&order=creado.desc"),
       emergencia: async () => (await conSesion("/rest/v1/emergencia?select=activa,titulo,mensaje,actualizado&id=eq.1"))[0],
       celulares: () => conSesion("/rest/v1/rpc/total_suscripciones"),
       alertas: () => conSesion("/rest/v1/estado_alertas?select=clave,nivel,actualizado")
@@ -212,7 +212,6 @@
   const oculto = (r) => r.estado === "abierto" && votos(r, "ya_bien") - votos(r, "sigue") >= VOTOS_PARA_OCULTAR;
   const abiertos = () => estado.reportes.filter((r) => r.estado === "abierto");
   const pendientes = () => estado.negocios.filter((n) => n.estado === "pendiente");
-  const canalesPendientes = () => estado.cauces.filter((c) => c.estado === "pendiente");
 
   function pintarCifras() {
     const cifra = (nombre, valor) => crear("div", { class: "cifra" }, crear("p", { class: "cifra-valor" }, String(valor)), crear("p", { class: "cifra-nombre" }, nombre));
@@ -223,7 +222,6 @@
       cifra("celulares con alertas", estado.celulares === null ? "?" : estado.celulares));
     $("cuenta-reportes").textContent = abiertos().length;
     $("cuenta-negocios").textContent = pendientes().length;
-    $("cuenta-canales").textContent = canalesPendientes().length;
     $("cuenta-emergencia").hidden = !(estado.emergencia && estado.emergencia.activa);
     pintarAlertas();
   }
@@ -376,37 +374,50 @@
       : [crear("li", { class: "vacio" }, estado.verNegocios === "pendiente" ? "No hay negocios por aprobar." : "Todavía no hay negocios publicados desde el panel.")]));
   }
 
-  /* ========== 6. CANALES QUE DIBUJAN LOS VECINOS ========== */
+  /* ========== 6. CANALES Y QUEBRADAS ========== */
+
+  const enElMapa = (c) => c.estado === "aprobado";
 
   function tarjetaCanal(c) {
     const nombre = c.nombre || c.tipo + " sin nombre";
     const pasarA = (nuevo, listo) => () => hacer(tarjeta, async () => {
       await cambiar("cauces", c.id, { estado: nuevo });
       c.estado = nuevo;
-      estado.cauces = estado.cauces.filter((x) => x.estado !== "rechazado");
     }, listo + nombre);
     const tarjeta = crear("li", { class: "negocio", "data-id": c.id },
       crear("p", { class: "negocio-nombre" }, nombre),
-      crear("p", { class: "negocio-categoria" }, c.tipo + ", " + largoEnPalabras(c.puntos)),
+      crear("p", { class: "negocio-categoria" }, c.tipo + ", " + largoEnPalabras(lineaValida(c.puntos) ? c.puntos : [])),
       crear("p", { class: "nota" }, "Dibujado " + haceCuanto(c.creado) + "."),
       crear("div", { class: "acciones" },
-        // El dibujo viaja en el enlace: la página todavía no puede leer lo que no está aprobado
-        crear("a", { class: "boton boton-claro", href: "./?linea=" + c.puntos.map((p) => p.map(Number).join(",")).join(";") + "#mapa", target: "_blank", rel: "noopener" }, "Ver en el mapa")),
-      crear("div", { class: "acciones" },
-        c.estado === "pendiente"
-          ? [crear("button", { type: "button", class: "boton boton-whatsapp", onclick: pasarA("aprobado", "Ya está en el mapa: ") }, "Aprobar"),
-              crear("button", { type: "button", class: "boton boton-claro", onclick: pasarA("rechazado", "Rechazado: ") }, "Rechazar")]
-          : crear("button", { type: "button", class: "boton boton-claro", onclick: (e) => preguntar(e.currentTarget, "¿Quitar? Toca otra vez", pasarA("rechazado", "Ya no está en el mapa: ")) }, "Quitar del mapa")),
+        crear("button", { type: "button", class: "boton boton-claro", onclick: () => window.Canales.enfocar(c) }, "Ver en el mapa"),
+        enElMapa(c)
+          ? crear("button", { type: "button", class: "boton boton-claro", onclick: (e) => preguntar(e.currentTarget, "¿Quitar? Toca otra vez", pasarA("rechazado", "Ya no está en el mapa: ")) }, "Quitar del mapa")
+          : crear("button", { type: "button", class: "boton", onclick: pasarA("aprobado", "Está otra vez en el mapa: ") }, "Volver a poner")),
       crear("p", { class: "mensaje", role: "status" }));
     return tarjeta;
   }
 
   function pintarCanales() {
-    pastillas("pestanas-canales", [["pendiente", "Por aprobar (" + canalesPendientes().length + ")"], ["aprobado", "Publicados (" + (estado.cauces.length - canalesPendientes().length) + ")"]],
+    const publicados = estado.cauces.filter(enElMapa);
+    window.Canales.pintar(publicados);
+    pastillas("pestanas-canales", [["aprobado", "En el mapa (" + publicados.length + ")"], ["quitado", "Quitados (" + (estado.cauces.length - publicados.length) + ")"]],
       estado.verCanales, (valor) => { estado.verCanales = valor; pintarCanales(); });
-    const lista = estado.cauces.filter((c) => c.estado === estado.verCanales);
+    const lista = estado.cauces.filter((c) => enElMapa(c) === (estado.verCanales === "aprobado"));
     $("lista-canales").replaceChildren(...(lista.length ? lista.map(tarjetaCanal)
-      : [crear("li", { class: "vacio" }, estado.verCanales === "pendiente" ? "No hay canales por aprobar." : "Todavía no hay canales dibujados por los vecinos en el mapa.")]));
+      : [crear("li", { class: "vacio" }, estado.verCanales === "aprobado" ? "Todavía no has dibujado ninguno." : "No hay canales quitados.")]));
+  }
+
+  // Lo llama js/canales.js al tocar "Publicar en el mapa"
+  async function guardarCanal(cauce) {
+    await conSesion("/rest/v1/cauces", conDatos("POST", cauce)).catch((e) => {
+      // Si la señal se cortó al final y se envía otra vez, la base lo reconoce por su número
+      if (!(e.datos && e.datos.code === "23505")) throw e;
+    });
+    turno++;                          // lo que se estaba cargando ya no vale
+    estado.cauces.unshift({ ...cauce, estado: "aprobado", creado: new Date().toISOString() });
+    estado.verCanales = "aprobado";
+    pintarCanales();
+    cargar();
   }
 
   /* ========== 7. MODO EMERGENCIA ========== */
@@ -484,6 +495,7 @@
       if (b.dataset.vista === nombre) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
       $("vista-" + b.dataset.vista).hidden = b.dataset.vista !== nombre;
     }
+    if (nombre === "canales") window.Canales.mostrar();
     window.scrollTo(0, 0);
   }
 
@@ -548,6 +560,7 @@
       : "El panel necesita Supabase. Sigue el paso 2 y el paso 3 de README.md.");
     return;
   }
+  window.Canales.iniciar(guardarCanal, porQueFallo);
   const avisoEnlace = leerEnlace();
   if (!sesion) leerSesion();
   if (avisoEnlace && !sesion) olvidarSesion(avisoEnlace); else abrir();

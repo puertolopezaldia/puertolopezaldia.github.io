@@ -13,7 +13,7 @@ const guardados = (page, nombre) => page.evaluate(async (n) => (await caches.has
 async function conCopia(page) {
   await listo(page);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await expect.poll(async () => (await guardados(page, "plad-v2")).length).toBe(16);
+  await expect.poll(async () => (await guardados(page, "plad-v3")).length).toBe(17);
   await expect.poll(async () => (await guardados(page, "plad-mosaicos")).length).toBeGreaterThan(3);
 }
 async function reportar(page, datos = {}) {
@@ -209,7 +209,7 @@ test("sw.js solo toca lo suyo y borra las copias de versiones viejas", async ({ 
   await page.evaluate(async () => { await caches.open("plad-v1"); await caches.open("otra-pagina"); });
   const desde = new Map();
   const s = await abrir({ supabase }); await conCopia(page);
-  expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["otra-pagina", "plad-mosaicos", "plad-v2"]);
+  expect((await page.evaluate(() => caches.keys())).sort()).toEqual(["otra-pagina", "plad-mosaicos", "plad-v3"]);
   page.on("response", (r) => { const u = new URL(r.url()); desde.set(u.hostname === "localhost" ? u.pathname.split("/").pop() || "portada" : u.hostname, r.fromServiceWorker()); });
   await page.reload(); await listo(page);
   for (const propio of ["portada", "estilos.css", "app.js", "datos.json", "unpkg.com", "tile.openstreetmap.org"]) expect(desde.get(propio), propio).toBe(true);
@@ -217,5 +217,5 @@ test("sw.js solo toca lo suyo y borra las copias de versiones viejas", async ({ 
   // El panel de moderadores tampoco se guarda
   s.cortado = true;
   await page.evaluate(() => fetch("moderar.html").catch(() => {}));
-  expect((await guardados(page, "plad-v2")).filter((u) => /moderar|open-meteo|supabase|overpass/.test(u))).toEqual([]);
+  expect((await guardados(page, "plad-v3")).filter((u) => /moderar|open-meteo|supabase|overpass/.test(u))).toEqual([]);
 });

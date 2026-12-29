@@ -6,6 +6,7 @@
    2. Guardar en el celular y pedir datos por internet
    3. Fechas y números (siempre con la hora de Ecuador)
    4. Hablar con Supabase
+   5. El mapa y la ubicación
 
   REGLA DE SEGURIDAD: todo texto que venga de vecinos, de datos.json o de una
   API se pone con crear() o con textContent. Nunca uses innerHTML con esos
@@ -280,6 +281,81 @@ window.Ayudas = (function () {
   const urlFoto = (nombre) => (/^[a-z0-9-]{8,64}\.jpg$/.test(nombre || "")
     ? direccion + "/storage/v1/object/public/fotos/" + nombre : null);
 
+  /* ========== 5. EL MAPA Y LA UBICACIÓN ========== */
+
+  // Leaflet dibuja el mapa. Si su sitio no responde, se usa la copia que está en la carpeta leaflet/.
+  // La huella ("integrity") comprueba que nadie haya cambiado el archivo.
+  const LEAFLET = ["https://unpkg.com/leaflet@1.9.4/dist/", "leaflet/"];
+  async function ponerArchivo(etiqueta, nombre, huella) {
+    for (const sitio of LEAFLET) {
+      const el = crear(etiqueta, etiqueta === "link"
+        ? { rel: "stylesheet", href: sitio + nombre, integrity: huella, crossorigin: "" }
+        : { src: sitio + nombre, integrity: huella, crossorigin: "" });
+      const llego = await new Promise((listo) => {
+        el.addEventListener("load", () => listo(true));
+        el.addEventListener("error", () => listo(false));
+        document.head.append(el);
+      });
+      if (llego) return;
+      el.remove();
+    }
+    throw new Error("Sin mapa");
+  }
+  const cargarLeaflet = () => Promise.all([
+    ponerArchivo("link", "leaflet.css", "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="),
+    window.L || ponerArchivo("script", "leaflet.js", "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=")
+  ]);
+
+  // Un mapa de Puerto López con las calles de OpenStreetMap
+  function nuevoMapa(lienzo) {
+    const L = window.L, z = C.ZONA;
+    const conMovimiento = !matchMedia("(prefers-reduced-motion: reduce)").matches;     // lo pide quien se marea
+    lienzo.replaceChildren();
+    const mapa = L.map(lienzo, {
+      center: [C.CENTRO.lat, C.CENTRO.lon], zoom: C.ZOOM, minZoom: 11, maxZoom: 18,
+      maxBounds: L.latLngBounds([z.sur, z.oeste], [z.norte, z.este]).pad(0.25),
+      scrollWheelZoom: false, zoomControl: false,
+      zoomAnimation: conMovimiento, fadeAnimation: conMovimiento, inertia: conMovimiento
+    });
+    L.control.zoom({ zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
+    mapa.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+    // crossOrigin permite guardar los mosaicos sin llenar la memoria del celular
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, crossOrigin: "anonymous",
+      attribution: '© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(mapa);
+    return mapa;
+  }
+
+  const enLaZona = (lat, lon) => lat >= C.ZONA.sur && lat <= C.ZONA.norte && lon >= C.ZONA.oeste && lon <= C.ZONA.este;
+  // ¿Son dos puntos o más, todos en Puerto López?
+  const lineaValida = (linea) => Array.isArray(linea) && linea.length > 1 &&
+    linea.every((p) => Array.isArray(p) && esNumero(p[0]) && esNumero(p[1]) && enLaZona(p[0], p[1]));
+
+  // Cómo se pinta cada cauce. El nombre de la izquierda es el que usa OpenStreetMap.
+  const RIO = {
+    river: { nombre: "Río", grosor: 5 },
+    stream: { nombre: "Quebrada", grosor: 2.5 },
+    canal: { nombre: "Canal", grosor: 3, rayas: "8 6" },
+    drain: { nombre: "Canal de desagüe", grosor: 2.5, rayas: "5 6" }
+  };
+  // Y así se llaman los que dibujan los moderadores en el panel
+  const TIPO_DE_CAUCE = { "Río": "river", Quebrada: "stream", Canal: "canal" };
+
+  // Ríos y quebradas de OpenStreetMap. Están copiados en rios.json, y no se piden a su servidor en cada
+  // visita: es un servicio gratuito, y con unas pocas personas a la vez deja de responder.
+  const traerRios = () => pedir("rios.json", { cache: "no-cache" });
+
+  // Pide la ubicación al celular. Llama a "listo" con ella, o a "fallo" con el motivo.
+  function pedirUbicacion(boton, listo, fallo) {
+    if (!navigator.geolocation) { fallo("Tu celular no puede dar la ubicación."); return; }
+    boton.disabled = true;
+    navigator.geolocation.getCurrentPosition(
+      (p) => { boton.disabled = false; listo(p.coords.latitude, p.coords.longitude); },
+      (e) => { boton.disabled = false; fallo(e.code === 1 ? "No diste permiso para usar tu ubicación." : "No pudimos encontrar tu ubicación."); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+  }
+
   return {
     $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar, preguntar,
     GRAVEDAD, VOTOS_PARA_OCULTAR,
@@ -287,6 +363,7 @@ window.Ayudas = (function () {
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
     sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto,
     numero, metros, milimetros, grados, largoDe, largoEnPalabras,
-    conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
+    conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto,
+    cargarLeaflet, nuevoMapa, enLaZona, lineaValida, RIO, TIPO_DE_CAUCE, traerRios, pedirUbicacion
   };
 })();

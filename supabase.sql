@@ -85,16 +85,17 @@ as $$
   end;
 $$;
 
--- Canales, quebradas y ríos que dibujan los vecinos, porque faltan en OpenStreetMap.
--- Salen en el mapa solo cuando un moderador los aprueba.
+-- Canales, quebradas y ríos que faltan en OpenStreetMap.
+-- Los dibujan solo los moderadores, en el panel, y salen de una vez en el mapa.
 create table if not exists public.cauces (
   id     uuid primary key default gen_random_uuid(),
   creado timestamptz not null default now(),
   tipo   text not null check (tipo in ('Canal', 'Quebrada', 'Río')),
   nombre text check (char_length(btrim(nombre)) between 2 and 80),
   puntos jsonb not null check (public.linea_valida(puntos)),
-  estado text not null default 'pendiente' check (estado in ('pendiente', 'aprobado', 'rechazado'))
+  estado text not null default 'aprobado' check (estado in ('pendiente', 'aprobado', 'rechazado'))
 );
+alter table public.cauces alter column estado set default 'aprobado';     -- antes los dibujaban los vecinos
 
 -- Modo emergencia: una sola fila
 create table if not exists public.emergencia (
@@ -127,6 +128,37 @@ create table if not exists public.estado_alertas (
   actualizado timestamptz not null default now()
 );
 
+-- Última copia del pronóstico. La guarda el script de alertas cada vez que revisa.
+-- La página la usa cuando Open-Meteo no le responde a ese celular.
+create table if not exists public.pronostico (
+  clave       text primary key check (clave in ('clima', 'mar', 'marExtra')),
+  datos       jsonb not null,
+  actualizado timestamptz not null default now()
+);
+
+-- Lo que está en "privado" no se ve desde internet: Supabase solo publica "public"
+create schema if not exists privado;
+revoke all on schema privado from public, anon, authenticated;
+
+-- Desde qué conexión llegó cada envío, para que una sola no pueda llenar la página de mentiras.
+-- No se guarda la dirección, sino una huella que no se puede deshacer, y se borra al día siguiente.
+create table if not exists privado.envios (
+  id       bigint generated always as identity primary key,
+  momento  timestamptz not null default now(),
+  tabla    text not null,
+  conexion text not null,
+  reporte  uuid                 -- solo en los votos: por cuál reporte
+);
+create index if not exists envios_conexion on privado.envios (conexion, tabla, momento);
+create index if not exists envios_momento on privado.envios (momento);
+
+-- Un texto al azar que se mezcla con la dirección: sin él, la huella se podría adivinar probando
+create table if not exists privado.sal (
+  id    smallint primary key default 1 check (id = 1),
+  valor text not null default gen_random_uuid()::text || gen_random_uuid()::text
+);
+insert into privado.sal (id) values (1) on conflict (id) do nothing;
+
 
 -- ---------- 2. FUNCIONES ----------
 
@@ -149,21 +181,70 @@ as $$
     then (select count(*)::integer from public.push_suscripciones) end;
 $$;
 
--- Freno contra el abuso: cuántas filas nuevas por minuto acepta una tabla.
--- El número se escribe en cada trigger, más abajo.
--- 'PT429' hace que la página reciba el código 429: "demasiados pedidos".
-create or replace function public.limite_por_minuto()
+-- La huella de la conexión que está enviando algo. Si no se sabe cuál es, devuelve vacío.
+create or replace function privado.conexion()
+returns text
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  cabeceras json;
+  direccion inet;
+begin
+  cabeceras := nullif(current_setting('request.headers', true), '')::json;
+  -- La primera la pone Cloudflare, la puerta de entrada de Supabase: quien envía no la puede cambiar
+  direccion := coalesce(nullif(cabeceras ->> 'cf-connecting-ip', ''),
+    nullif(btrim(split_part(cabeceras ->> 'x-forwarded-for', ',', 1)), ''))::inet;
+  -- En las direcciones nuevas (IPv6) cada casa tiene millones: cuenta el grupo entero
+  if family(direccion) = 6 then direccion := network(set_masklen(direccion, 64)); end if;
+  return encode(sha256(convert_to(host(direccion) || (select valor from privado.sal), 'UTF8')), 'hex');
+exception when others then
+  return null;
+end;
+$$;
+
+-- Freno contra el abuso. Los tres números se escriben en cada trigger, más abajo:
+--   1. cuántas filas por minuto acepta la tabla, entre todos
+--   2. cuántas en diez minutos desde una misma conexión
+--   3. cuántas en un día desde una misma conexión
+-- Muchos celulares de una operadora comparten conexión: por eso los números son amplios.
+-- 'PT429' hace que la página reciba el código 429: "demasiados pedidos". El celular guarda
+-- el reporte y lo intenta más tarde: no se pierde.
+create or replace function privado.frenar()
 returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 declare
+  quien     text := privado.conexion();
   recientes integer;
+  seguidos  integer;
+  del_dia   integer;
 begin
   execute format('select count(*) from %I.%I where creado > now() - interval ''1 minute''', tg_table_schema, tg_table_name)
     into recientes;
-  if recientes >= tg_argv[0]::integer then
-    raise sqlstate 'PT429' using message = 'Hay demasiados envíos en este momento. Intenta en un minuto.';
+  if quien is not null then
+    select count(*) filter (where e.momento > now() - interval '10 minutes'), count(*) into seguidos, del_dia
+      from privado.envios e
+      where e.conexion = quien and e.tabla = tg_table_name and e.momento > now() - interval '1 day';
   end if;
+  if recientes >= tg_argv[0]::integer or seguidos >= tg_argv[1]::integer or del_dia >= tg_argv[2]::integer then
+    raise sqlstate 'PT429' using message = 'Hay demasiados envíos en este momento. Intenta más tarde.';
+  end if;
+
+  if tg_table_name = 'votos' then
+    -- Con tres "ya está bien" un reporte desaparece del mapa. Desde una misma conexión se
+    -- aceptan dos: así una sola persona no puede esconder una calle peligrosa.
+    if new.tipo = 'ya_bien' and (select count(*) from privado.envios e
+        where e.conexion = quien and e.tabla = 'votos' and e.reporte = new.reporte_id and e.momento > now() - interval '1 day') >= 2 then
+      raise sqlstate 'PT409' using message = 'Ya hay varios votos desde esta conexión.';
+    end if;
+    if quien is not null then insert into privado.envios (tabla, conexion, reporte) values ('votos', quien, new.reporte_id); end if;
+  elsif quien is not null then
+    insert into privado.envios (tabla, conexion) values (tg_table_name, quien);
+  end if;
+
+  -- Lo de ayer ya no hace falta. "skip locked": si otro lo está borrando, no se espera.
+  delete from privado.envios where id in (
+    select e.id from privado.envios e where e.momento < now() - interval '1 day' limit 50 for update skip locked);
   return new;
 end;
 $$;
@@ -179,34 +260,35 @@ end;
 $$;
 
 revoke all on function public.es_moderador(), public.total_suscripciones(),
-  public.limite_por_minuto(), public.marcar_actualizado(), public.linea_valida(jsonb) from public, anon, authenticated;
+  public.marcar_actualizado(), public.linea_valida(jsonb) from public, anon, authenticated;
 grant execute on function public.es_moderador(), public.total_suscripciones() to authenticated;
--- Quien envía un dibujo necesita que la base lo pueda revisar
-grant execute on function public.linea_valida(jsonb) to anon, authenticated, service_role;
+-- Quien publica un canal necesita que la base lo pueda revisar
+grant execute on function public.linea_valida(jsonb) to authenticated, service_role;
+revoke all on function privado.conexion(), privado.frenar() from public, anon, authenticated;
 
 
 -- ---------- 3. TRIGGERS ----------
 
--- Máximo 30 reportes por minuto entre todos
+-- Por minuto entre todos, en diez minutos por conexión, y en un día por conexión
 drop trigger if exists limite_reportes on public.reportes;
 create trigger limite_reportes before insert on public.reportes
-  for each row execute function public.limite_por_minuto(30);
-
-drop trigger if exists limite_negocios on public.negocios;
-create trigger limite_negocios before insert on public.negocios
-  for each row execute function public.limite_por_minuto(10);
-
-drop trigger if exists limite_cauces on public.cauces;
-create trigger limite_cauces before insert on public.cauces
-  for each row execute function public.limite_por_minuto(10);
+  for each row execute function privado.frenar(30, 12, 60);
 
 drop trigger if exists limite_votos on public.votos;
 create trigger limite_votos before insert on public.votos
-  for each row execute function public.limite_por_minuto(200);
+  for each row execute function privado.frenar(600, 40, 300);
+
+drop trigger if exists limite_negocios on public.negocios;
+create trigger limite_negocios before insert on public.negocios
+  for each row execute function privado.frenar(10, 5, 15);
 
 drop trigger if exists limite_push on public.push_suscripciones;
 create trigger limite_push before insert on public.push_suscripciones
-  for each row execute function public.limite_por_minuto(100);
+  for each row execute function privado.frenar(300, 60, 400);
+
+-- Lo que había antes y ya no se usa
+drop trigger if exists limite_cauces on public.cauces;
+drop function if exists public.limite_por_minuto();
 
 drop trigger if exists emergencia_actualizado on public.emergencia;
 create trigger emergencia_actualizado before update on public.emergencia
@@ -218,11 +300,11 @@ create trigger emergencia_actualizado before update on public.emergencia
 -- Desde 2026 Supabase ya no da permisos automáticos: sin estas líneas nada funciona.
 
 revoke all on public.moderadores, public.reportes, public.votos, public.negocios, public.cauces,
-  public.emergencia, public.push_suscripciones, public.estado_alertas from anon, authenticated;
+  public.emergencia, public.push_suscripciones, public.estado_alertas, public.pronostico from anon, authenticated;
 
 grant usage on schema public to anon, authenticated, service_role;
 grant select, insert, update, delete on public.moderadores, public.reportes, public.votos, public.negocios, public.cauces,
-  public.emergencia, public.push_suscripciones, public.estado_alertas to service_role;
+  public.emergencia, public.push_suscripciones, public.estado_alertas, public.pronostico to service_role;
 
 -- Reportes: cualquiera envía; nadie de afuera puede tocar estado, falso ni la fecha
 grant select on public.reportes to anon, authenticated;
@@ -240,7 +322,7 @@ grant update (estado) on public.negocios to authenticated;
 
 grant select (id, tipo, nombre, puntos, estado) on public.cauces to anon;
 grant select on public.cauces to authenticated;
-grant insert (id, tipo, nombre, puntos) on public.cauces to anon, authenticated;
+grant insert (id, tipo, nombre, puntos) on public.cauces to authenticated;
 grant update (estado) on public.cauces to authenticated;
 
 grant select on public.emergencia to anon, authenticated;
@@ -250,6 +332,7 @@ grant update (activa, titulo, mensaje) on public.emergencia to authenticated;
 grant insert (endpoint, p256dh, auth) on public.push_suscripciones to anon, authenticated;
 
 grant select on public.estado_alertas to authenticated;
+grant select on public.pronostico to anon, authenticated;
 grant select on public.moderadores to authenticated;
 
 
@@ -263,6 +346,9 @@ alter table public.cauces             enable row level security;
 alter table public.emergencia         enable row level security;
 alter table public.push_suscripciones enable row level security;
 alter table public.estado_alertas     enable row level security;
+alter table public.pronostico         enable row level security;
+alter table privado.envios            enable row level security;
+alter table privado.sal               enable row level security;
 
 -- Cada persona solo ve su propia fila en la lista de moderadores
 drop policy if exists "moderadores: ver la propia" on public.moderadores;
@@ -318,9 +404,10 @@ drop policy if exists "cauces: ver los aprobados" on public.cauces;
 create policy "cauces: ver los aprobados" on public.cauces
   for select to anon, authenticated using (estado = 'aprobado');
 
-drop policy if exists "cauces: dibujar" on public.cauces;
-create policy "cauces: dibujar" on public.cauces
-  for insert to anon, authenticated with check (estado = 'pendiente');
+drop policy if exists "cauces: dibujar" on public.cauces;       -- la de antes, para los vecinos
+drop policy if exists "cauces: moderadores dibujan" on public.cauces;
+create policy "cauces: moderadores dibujan" on public.cauces
+  for insert to authenticated with check ((select public.es_moderador()));
 
 drop policy if exists "cauces: moderadores ven todo" on public.cauces;
 create policy "cauces: moderadores ven todo" on public.cauces
@@ -348,6 +435,10 @@ create policy "push: suscribirse" on public.push_suscripciones
 drop policy if exists "alertas: moderadores ven" on public.estado_alertas;
 create policy "alertas: moderadores ven" on public.estado_alertas
   for select to authenticated using ((select public.es_moderador()));
+
+drop policy if exists "pronostico: ver" on public.pronostico;
+create policy "pronostico: ver" on public.pronostico
+  for select to anon, authenticated using (true);
 
 
 -- ---------- 6. VISTA DE REPORTES PARA LA PÁGINA ----------
@@ -409,6 +500,62 @@ create policy "fotos: moderadores ven la lista" on storage.objects
 drop policy if exists "fotos: moderadores borran" on storage.objects;
 create policy "fotos: moderadores borran" on storage.objects
   for delete to authenticated using (bucket_id = 'fotos' and (select public.es_moderador()));
+
+
+-- ---------- 8. EL RELOJ DE LAS ALERTAS ----------
+-- GitHub se salta muchas de las revisiones programadas: de 48 al día hace unas 5. Por eso
+-- Supabase le pide que revise cada 30 minutos, y también en el momento en que se activa una
+-- emergencia. Para eso necesita una llave de GitHub, que se guarda en Vault con el nombre
+-- "github_alertas" (README.md, paso 4). Mientras no esté, no pasa nada: queda el horario de GitHub.
+
+create or replace function privado.pedir_revision()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  llave text;
+begin
+  select s.decrypted_secret into llave from vault.decrypted_secrets s where s.name = 'github_alertas';
+  if llave is null then return; end if;
+  perform net.http_post(
+    url := 'https://api.github.com/repos/puertolopezaldia/puertolopezaldia.github.io/actions/workflows/alertas.yml/dispatches',
+    body := '{"ref": "main"}'::jsonb,
+    headers := jsonb_build_object('Authorization', 'Bearer ' || btrim(llave), 'Accept', 'application/vnd.github+json',
+      'Content-Type', 'application/json', 'User-Agent', 'puerto-lopez-al-dia'),
+    timeout_milliseconds := 10000);
+exception when others then
+  raise warning 'No se pudo pedir la revisión: %', sqlerrm;       -- nunca impide activar la emergencia
+end;
+$$;
+
+create or replace function privado.al_activar_emergencia()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform privado.pedir_revision();
+  return null;
+end;
+$$;
+revoke all on function privado.pedir_revision(), privado.al_activar_emergencia() from public, anon, authenticated;
+
+drop trigger if exists emergencia_avisar on public.emergencia;
+create trigger emergencia_avisar after update on public.emergencia
+  for each row when (new.activa and not old.activa) execute function privado.al_activar_emergencia();
+
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron')
+     and exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    create extension if not exists pg_cron with schema pg_catalog;
+    create extension if not exists pg_net with schema extensions;
+    -- Si ya existe una tarea con ese nombre, la reemplaza
+    perform cron.schedule('pedir-revision', '*/30 * * * *', 'select privado.pedir_revision()');
+    perform cron.schedule('borrar-historial', '15 9 * * 0', 'delete from cron.job_run_details where end_time < now() - interval ''7 days''');
+    perform cron.schedule('borrar-huellas', '25 * * * *', 'delete from privado.envios where momento < now() - interval ''1 day''');
+  end if;
+end;
+$$;
 
 
 -- Avisa a Supabase que hay tablas nuevas

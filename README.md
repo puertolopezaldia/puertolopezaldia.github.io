@@ -77,7 +77,7 @@ Supabase guarda los reportes, los votos, los negocios y las fotos.
 5. En el menú de la izquierda, toca **SQL Editor**.
 6. En otra pestaña, abre en GitHub el archivo `supabase.sql` y cópialo completo: botón **Copy raw file**, el de las dos hojas.
 7. Pégalo en Supabase y toca **Run**. Debe decir que terminó bien (**Success**). Si te pide confirmar porque el archivo borra reglas, acepta: solo reemplaza las reglas de esta página, no borra datos.
-8. Comprueba: en **Table Editor** deben salir 8 tablas (`cauces`, `emergencia`, `estado_alertas`, `moderadores`, `negocios`, `push_suscripciones`, `reportes` y `votos`), y en **Storage**, la carpeta `fotos`.
+8. Comprueba: en **Table Editor** deben salir 9 tablas (`cauces`, `emergencia`, `estado_alertas`, `moderadores`, `negocios`, `pronostico`, `push_suscripciones`, `reportes` y `votos`), y en **Storage**, la carpeta `fotos`.
 9. Toca **Authentication** > **URL Configuration** y pon tus direcciones:
 
 | Casilla | Qué escribir | Ejemplo |
@@ -150,10 +150,23 @@ Después pasa a la pestaña **Variables**, toca **New repository variable** y cr
 3. Marca la casilla **Enviar solo un mensaje de prueba…** y toca el botón verde **Run workflow**.
 4. En 1 o 2 minutos debe llegarte «Prueba de alertas». La prueba llega a **todos** los que activaron las alertas: hazla antes de compartir la página.
 
+### 4.4 Que las revisiones salgan a tiempo
+
+GitHub se salta muchas de las revisiones programadas: a veces pasan horas entre una y otra. Para que salgan cada 30 minutos, y también en el momento en que un moderador activa la emergencia, las pide Supabase. Solo necesita una llave de GitHub que sirva para eso y nada más:
+
+1. En GitHub, con la cuenta dueña del proyecto, abre [la página para crear la llave](https://github.com/settings/personal-access-tokens/new).
+2. **Token name:** `Reloj de las alertas`. **Resource owner:** la organización del proyecto. **Expiration:** un año.
+3. En **Repository access** elige **Only select repositories** y marca el proyecto. En **Permissions** agrega solo **Actions**, con **Read and write**.
+4. Toca **Generate token** y copia la llave. Empieza con `github_pat_`. Solo se ve una vez.
+5. En Supabase, abre **Integrations** > **Vault** > **Secrets** y toca **Add new secret**. En el nombre escribe `github_alertas`, tal cual, y pega la llave en el valor.
+6. Espera media hora y mira **Actions** > **Alertas** en GitHub: debe salir una revisión que dice **Manually run** a la hora en punto o a la media.
+
+La llave vence al año. GitHub te escribe un correo antes: crea otra igual y cámbiala en Vault. Si vence, no se pierde nada: las alertas vuelven al horario de GitHub, con sus atrasos.
+
 ### Lo que debes saber
 
 - Si una revisión falla, sale en rojo en **Actions** y GitHub le escribe un correo a quien publicó el proyecto. No lo ignores: casi siempre es una clave mal copiada, y el mensaje dice cuál.
-- **GitHub puede atrasar o saltarse una revisión** cuando está muy ocupado. Una alerta puede tardar media hora o más.
+- **Una alerta puede tardar media hora o más.** Sin la llave del paso 4.4 pueden ser varias horas.
 - **GitHub apaga las revisiones si pasan 60 días sin cambios en el proyecto.** Con editar `datos.json` de vez en cuando basta. Si se apagaron: **Actions** > **Alertas** > **Enable workflow**.
 - El panel de moderadores dice cuándo fue la última revisión, y avisa en rojo si se detuvieron.
 - No cambies las claves VAPID sin necesidad: cada celular tendría que abrir la página otra vez para seguir recibiendo alertas.
@@ -177,7 +190,7 @@ Sirve para quienes no pueden recibir las alertas de la página.
 
 ## 6. Agregarse como moderador
 
-Los moderadores cierran reportes, aprueban negocios y canales, y activan el modo emergencia. No hay contraseñas: se entra con un enlace que llega al correo.
+Los moderadores cierran reportes, aprueban negocios, dibujan los canales que faltan y activan el modo emergencia. No hay contraseñas: se entra con un enlace que llega al correo.
 
 1. Abre TU-DIRECCIÓN`moderar.html` y escribe tu correo. **La primera vez usa el mismo correo de tu cuenta de Supabase** (si entraste con GitHub, el de GitHub): es el único al que Supabase puede escribirle por ahora.
 2. Abre el enlace que te llega, en ese mismo aparato.
@@ -207,16 +220,15 @@ El correo gratis de Supabase solo escribe a las personas de tu organización de 
 4. Guarda. Ahora salen hasta 30 correos por hora, a cualquier dirección.
 5. Cada persona repite los pasos 1 a 5 de arriba con su propio correo.
 
-### Los canales que dibujan los vecinos
+### Dibujar un canal o una quebrada que falta
 
-En la página, debajo del mapa, está el botón **Dibújalo en el mapa**. Sirve para los canales y las quebradas que OpenStreetMap no tiene: se toca el mapa por donde pasa el agua, punto por punto, se elige qué es y se envía. Nadie más lo ve todavía.
+OpenStreetMap no tiene todos los canales ni todas las quebradas. Solo los moderadores pueden agregarlos, y salen de una vez para todos:
 
-1. En el panel, abre **Canales**. Ahí están los que faltan por aprobar.
-2. Toca **Ver en el mapa**: el dibujo sale en color coral.
-3. Confirma con alguien del barrio que el agua pasa por ahí. Un canal mal puesto confunde a la gente en una emergencia.
-4. Toca **Aprobar** y lo verán todos. O **Rechazar**, y no se publica.
+1. En el panel, abre **Canales** y acerca el mapa al lugar.
+2. Toca el mapa por donde pasa el agua, punto por punto. Si estás ahí, **Poner un punto donde estoy** sirve para ir caminando junto al canal.
+3. Elige qué es, escribe el nombre si lo tiene y toca **Publicar en el mapa**.
 
-Si después resulta que estaba mal, en **Publicados** está **Quitar del mapa**.
+Antes de publicarlo, confirma con alguien del barrio que el agua pasa por ahí: un canal mal puesto confunde a la gente en una emergencia. Si después resulta que estaba mal, búscalo en la lista de abajo y toca **Quitar del mapa**.
 
 ### Cuando el equipo esté completo
 
@@ -370,7 +382,15 @@ Si escribes mal un umbral (por ejemplo, `25` en lugar de `2.5`), la página usa 
 | Supabase, sin uso | Se pausa tras 7 días | Ver abajo |
 | GitHub Pages | 100 GB al mes y 1 GB de archivos | GitHub te escribe un correo |
 | GitHub Actions | Gratis en proyectos públicos | Se apaga tras 60 días sin cambios (paso 4) |
-| Open-Meteo | Gratis para uso no comercial, 10 000 pedidos al día por conexión | Cada celular hace los suyos: es muy difícil llegar |
+| Open-Meteo | Gratis para uso no comercial, 10 000 pedidos al día por conexión | La página muestra la copia del pronóstico que guardan las alertas en Supabase |
+
+### Si entra mucha gente a la vez
+
+- **La página, el mapa de ríos y las calles** salen de GitHub Pages, que los reparte desde muchos servidores. Una visita nueva pesa menos de 250 KB, sin contar el fondo del mapa.
+- **Los datos se piden por partes.** Con la página abierta, cada celular pregunta por reportes y emergencia cada 5 minutos, por el mar y el clima cada 15, y por lo demás cada 30.
+- **Nadie puede llenar el mapa de mentiras.** Entre todos entran hasta 30 reportes por minuto, y desde una misma conexión, 12 en diez minutos y 60 en un día. Los que pasan de ahí quedan guardados en el celular y se envían después. Desde una misma conexión solo cuentan dos «Ya está bien» por reporte: así una persona no puede esconder una calle peligrosa.
+- **Las fotos son lo que más gasta.** Si Supabase avisa que se acercan los 5 GB al mes, borra las fotos viejas (abajo dice cómo).
+
 
 **Cómo se evita la pausa de Supabase.** Cada revisión de alertas consulta la base de datos, así que el proyecto nunca pasa 7 días sin uso. Funciona solo si existe el secreto `SUPABASE_CLAVE_SECRETA` (paso 4). Si aun así se pausa, entra a Supabase, abre el proyecto y toca **Resume project**. No se pierden los datos.
 
@@ -404,7 +424,7 @@ Un mensaje para copiar:
 
 ### Cada día, 5 minutos
 
-1. En el panel, revisa los reportes nuevos, y los negocios y los canales por aprobar.
+1. En el panel, revisa los reportes nuevos y los negocios por aprobar.
 2. Mira que «Alertas automáticas» diga que la última revisión fue hace poco.
 3. Confirma los cortes y la farmacia de turno, y actualiza `datos.json`.
 
@@ -420,7 +440,7 @@ El proyecto sale **sin** estos datos a propósito. Un dato equivocado en una eme
 - [ ] **Umbrales** del mar y de la lluvia (paso 9).
 - [ ] **Quién puede activar el modo emergencia**, y con qué aviso oficial.
 - [ ] **Turnos de farmacia y cortes:** quién los entrega y cada cuánto.
-- [ ] **Ríos y quebradas del mapa:** vienen de OpenStreetMap y pueden faltar algunas. Revísalas con gente de cada sector. Las que falten se [dibujan en la misma página](#los-canales-que-dibujan-los-vecinos).
+- [ ] **Ríos y quebradas del mapa:** vienen de OpenStreetMap y pueden faltar algunas. Revísalas con gente de cada sector. Las que falten [las dibuja un moderador](#dibujar-un-canal-o-una-quebrada-que-falta).
 
 La página **no reemplaza** los avisos de INAMHI, INOCAR, la Secretaría de Gestión de Riesgos ni el ECU 911.
 
@@ -433,7 +453,8 @@ La página **no reemplaza** los avisos de INAMHI, INOCAR, la Secretaría de Gest
 | La dirección da error 404 | Espera 5 minutos. Revisa **Settings** > **Pages** (paso 1) y que el proyecto sea público |
 | Cambié un archivo y no se ve | Espera 2 minutos y recarga. En **Actions**, el último «pages build and deployment» debe estar en verde |
 | Sigue el aviso amarillo de demostración | Falta `SUPABASE_URL` o `SUPABASE_CLAVE` en `js/config.js` (paso 3) |
-| Dice «No pudimos cargar los que dibujaron los vecinos», o no se puede enviar un dibujo | Falta la tabla `cauces`: ejecuta otra vez `supabase.sql` (paso 2). No borra nada |
+| Debajo del mapa dice «Pueden faltar algunos», o no se puede publicar un canal | Ejecuta otra vez `supabase.sql` (paso 2). No borra nada |
+| En **Actions** pasan horas entre una revisión y otra | Falta la llave del [paso 4.4](#44-que-las-revisiones-salgan-a-tiempo), o ya venció |
 | Los reportes no cargan | Ejecuta otra vez `supabase.sql` (paso 2). Revisa que Supabase no esté en pausa |
 | «El archivo datos.json tiene un error de escritura» | Falta o sobra una coma o unas comillas en lo último que cambiaste. En **History** puedes ver la versión anterior |
 | No llega el enlace al correo | Mira en correo no deseado. Son 2 por hora hasta que configures [los correos](#correos-para-los-moderadores) |
@@ -451,6 +472,7 @@ No hay nada que compilar: HTML, CSS y JavaScript, tal como están.
 |---|---|
 | `index.html`, `js/app.js`, `css/estilos.css` | La página pública |
 | `moderar.html`, `js/moderar.js` | El panel de moderadores |
+| `js/canales.js` | Dibujar canales y quebradas en el panel |
 | `landing.html` | La presentación del proyecto |
 | `js/config.js` | Claves públicas y coordenadas |
 | `js/niveles.js` | La regla de niveles. La usan la página **y** las alertas |
@@ -458,7 +480,8 @@ No hay nada que compilar: HTML, CSS y JavaScript, tal como están.
 | `js/escena.js` | La bahía de la portada: el cielo, el sol, la luna y las olas según la hora y los datos |
 | `js/figuras.js` | Los dibujos que comparan la ola con una persona y la lluvia con baldes |
 | `datos.json` | La información que se escribe a mano |
-| `rios.json` | Copia de respaldo de los ríos, por si OpenStreetMap no responde |
+| `rios.json`, `scripts/rios.mjs` | Los ríos de OpenStreetMap y el programa que los actualiza |
+| `leaflet/` | Copia del programa del mapa, por si unpkg no responde |
 | `calles.json` | Los nombres de las calles, para proponer el nombre al reportar. Salen de OpenStreetMap |
 | `supabase.sql` | La base de datos: tablas, candados y fotos |
 | `sw.js` | Abrir sin conexión y mostrar las alertas |
@@ -472,6 +495,7 @@ Con [Node](https://nodejs.org) 20 o más nuevo, desde la carpeta del proyecto:
 ```sh
 node pruebas/servidor.mjs              # ver la página en http://localhost:4173/PuertoLopez/
 node scripts/alertas.mjs --simular     # qué avisarían las alertas ahora mismo, sin enviar nada
+node scripts/rios.mjs                  # traer otra vez los ríos de OpenStreetMap a rios.json
 ```
 
 Para las pruebas, prepara todo una sola vez:
@@ -500,7 +524,7 @@ Reglas que hay que cuidar:
 - **Para animar algo** cambia solo `transform` y `opacity`: lo demás obliga al celular a redibujar todo y gasta batería. Ponlo dentro de `prefers-reduced-motion: no-preference`, para respetar a quien pidió menos movimiento.
 - **El mar de la portada nunca es necesario.** Si el celular no puede con él, queda uno sencillo. Ningún dato debe verse solo ahí.
 - **Los cinco pasos para reportar** están en `index.html` y su orden en `js/app.js`, parte 9. Una sola pregunta por pantalla.
-- **Dibujar un canal** está en `js/app.js`, parte 10. Usa el mismo mapa y la misma ventana que los reportes.
+- **Los ríos no se le piden a OpenStreetMap en cada visita:** su servicio gratis rechaza a la gente cuando entran varios a la vez. Están en `rios.json`. Corre `node scripts/rios.mjs` cada mes o dos, o cuando alguien corrija el mapa.
 - **Si la página habla con un sitio nuevo**, agrégalo en la etiqueta `Content-Security-Policy` de `index.html`.
 - **La zona permitida** para reportar está en dos archivos: `ZONA` en `js/config.js`, y la tabla `reportes` y la función `linea_valida` en `supabase.sql`. Deben coincidir.
 - **Los tres consejos para pescadores** están en `js/niveles.js` y en `landing.html`.

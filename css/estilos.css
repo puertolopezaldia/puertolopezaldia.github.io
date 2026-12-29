@@ -125,8 +125,8 @@ body {
 }
 
 h1, h2, h3 { margin: 0; color: var(--titulo); line-height: 1.08; text-wrap: balance; }
-h1 { font-size: clamp(2.125rem, 1.35rem + 3.6vw, 3.25rem); font-weight: 850; letter-spacing: -.03em; }
-h2 { font-size: clamp(2.125rem, 1.45rem + 3.1vw, 3.375rem); font-weight: 850; letter-spacing: -.035em; line-height: 1; }
+h1 { font-size: clamp(2.125rem, 1.35rem + 3.6vw, 3.25rem); font-weight: 800; letter-spacing: -.03em; }
+h2 { font-size: clamp(1.9375rem, 1.45rem + 2.4vw, 2.875rem); font-weight: 800; letter-spacing: -.032em; line-height: 1.04; }
 h3 { font-size: 1.375rem; font-weight: 800; letter-spacing: -.015em; }
 p, ul, ol, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
@@ -136,10 +136,10 @@ button { font: inherit; }
 :focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; border-radius: 6px; }
 
 .ancho { width: 100%; max-width: 1160px; margin-inline: auto; padding-inline: 16px; }
-.seccion { position: relative; padding-block: 56px 72px; }
+.seccion { position: relative; padding-block: 44px 56px; }
 .seccion-arena { background: var(--arena); }
-.seccion h2 { margin-bottom: 16px; }
-.seccion h3 { margin-top: 36px; margin-bottom: 14px; }
+.seccion h2 { margin-bottom: 14px; }
+.seccion h3 { margin-top: 32px; margin-bottom: 12px; }
 .bajada { max-width: 34em; font-size: 1.1875rem; line-height: 1.45; }
 
 .dibujos { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -160,6 +160,7 @@ button { font: inherit; }
 .nota, .fuente { color: var(--suave); font-size: 1rem; }
 .nota { margin-top: 10px; }
 .fuente { margin-top: 24px; }
+.fuente a, #fuentes-cortes a { white-space: nowrap; }
 
 /* El borde de olas de arriba de una sección. Mide el doble del ancho para poder moverse sin fin. */
 .borde-olas {
@@ -227,9 +228,9 @@ button { font: inherit; }
   background-color: var(--cielo-alto);
 }
 @media (max-height: 720px) { .portada { --horizonte: .49; --orilla: .77; } }
-.portada-reja { display: grid; grid-template-rows: auto minmax(150px, 1fr) auto; padding-block: 18px 54px; }
+.portada-reja { position: relative; display: grid; grid-template-rows: auto minmax(150px, 1fr) auto; padding-block: 18px 54px; }
 .portada-texto { justify-self: start; text-shadow: 0 1px 14px rgb(3 22 34 / .45); }
-.portada h1 { margin-top: 6px; font-size: clamp(2.75rem, 15.6vw, 6.5rem); font-weight: 900; letter-spacing: -.05em; line-height: .9; }
+.portada h1 { margin-top: 6px; font-size: clamp(2.75rem, 15.2vw, 6.25rem); font-weight: 800; letter-spacing: -.05em; line-height: .92; }
 .portada .lema { max-width: 19em; margin-top: 14px; color: #fff; font-weight: 550; }
 .estado-datos { position: relative; margin-top: 12px; padding-left: 21px; color: #fff; font-size: 1rem; font-weight: 600; }
 .estado-datos::first-letter { text-transform: uppercase; }
@@ -237,7 +238,7 @@ button { font: inherit; }
 .estado-datos::before { content: ""; position: absolute; left: 1px; top: .42em; width: 11px; height: 11px; border-radius: 50%; background: #ffcf70; }
 .estado-datos.al-dia::before { background: #5fe39a; }
 .estado-datos.al-dia::after { content: ""; position: absolute; left: 1px; top: .42em; width: 11px; height: 11px; border-radius: 50%; background: #5fe39a; opacity: 0; }
-.portada-datos { grid-row: 3; }
+.portada-datos { grid-row: 3; min-width: 0; }
 .escena-leyenda {
   position: relative; width: fit-content; margin-bottom: 12px; padding: 7px 14px 7px 40px; border-radius: 16px;
   background-color: var(--mar-hondo); color: #fff; font-size: 1rem; font-weight: 600; line-height: 1.3;
@@ -248,7 +249,8 @@ button { font: inherit; }
   background: linear-gradient(#5fe39a 0 0) 0 100%/4px 5px no-repeat, linear-gradient(#5fe39a 0 0) 6px 100%/4px 9px no-repeat, linear-gradient(#5fe39a 0 0) 12px 100%/4px 6px no-repeat;
 }
 
-.indicadores { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Dos columnas; con la letra muy grande, una */
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 12px; }
 .indicador {
   position: relative; display: grid; align-content: start; gap: 4px; overflow: hidden;
   padding: 18px 14px 16px; border-radius: var(--radio);
@@ -261,7 +263,7 @@ button { font: inherit; }
 .indicador-etiqueta .icono { width: 1.25em; height: 1.25em; }
 .indicador-nivel {
   display: flex; align-items: center; gap: 8px; margin-top: 2px;
-  font-size: clamp(1.3rem, 6vw, 2.25rem); font-weight: 850; line-height: 1.1; letter-spacing: -.03em;
+  font-size: clamp(1.3rem, 6vw, 2.25rem); font-weight: 800; line-height: 1.1; letter-spacing: -.03em;
 }
 .indicador-dato { font-size: 1.0625rem; font-weight: 650; line-height: 1.3; }
 .indicador[data-nivel="1"]::before { background: var(--verde); }
@@ -280,13 +282,22 @@ button { font: inherit; }
 [data-nivel="3"] > .punto { background: var(--rojo); }
 .indicador[data-nivel="3"] .indicador-nivel > .punto { background: #fff; }
 
-.portada-botones { display: grid; grid-template-columns: 1.42fr 1fr; gap: 10px; margin-top: 14px; }
-.portada-botones .boton { min-height: 58px; padding-inline: 10px; gap: 8px; box-shadow: 0 14px 30px -16px rgb(2 24 36 / .7); }
+/* Lado a lado; si no caben (pantalla angosta o letra grande), uno debajo del otro */
+.portada-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.portada-botones .boton { flex: 1 1 auto; min-height: 58px; padding-inline: 12px; gap: 8px; white-space: nowrap; box-shadow: 0 14px 30px -16px rgb(2 24 36 / .7); }
 /* En los celulares angostos no caben los dibujos junto al texto */
 @media (max-width: 374px) { .portada-botones .boton-coral .icono, .indicador-etiqueta .icono { display: none; } }
+@media (max-width: 345px) { .indicador { padding-inline: 12px; } .indicador-nivel { gap: 6px; font-size: 1.125rem; } }
 .ir-a-alertas {
   display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; margin-top: 10px;
   border-radius: 999px; background-color: var(--mar-hondo); color: #fff; font-weight: 700; text-decoration: none;
+}
+
+/* El celular acostado: poca altura, así que el título se achica */
+@media (max-height: 520px) and (min-width: 560px) {
+  .portada { min-height: 0; }
+  .portada h1 { font-size: clamp(2.5rem, 8vw, 3.75rem); }
+  .portada-reja { grid-template-rows: auto minmax(70px, 1fr) auto; }
 }
 
 /* Con una emergencia activa la portada se achica, para que la caja roja se vea sin bajar */
@@ -387,7 +398,7 @@ button { font: inherit; }
 .emergencia h2 { margin-top: 10px; }
 .emergencia-etiqueta { display: flex; align-items: center; gap: 10px; font-size: 1.125rem; font-weight: 800; }
 .emergencia-mensaje { margin-top: 12px; font-size: 1.25rem; line-height: 1.4; white-space: pre-line; }
-.boton-911 { width: 100%; min-height: 66px; margin-top: 20px; background: #fff; color: var(--rojo-oscuro); font-size: 1.375rem; font-weight: 850; }
+.boton-911 { width: 100%; min-height: 66px; margin-top: 20px; background: #fff; color: var(--rojo-oscuro); font-size: 1.375rem; font-weight: 800; }
 .emergencia-reja { display: grid; gap: 26px; margin-top: 30px; }
 .emergencia-lista { display: grid; gap: 14px; margin-top: 10px; }
 .emergencia-lista li { padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .4); }
@@ -403,8 +414,11 @@ button { font: inherit; }
 .aviso:not([hidden]) + .fichas { margin-top: 14px; }
 
 /* La caja "Recibe las alertas en este celular" */
-.alertas { position: relative; padding-block: 48px 64px; background: var(--azul); color: #fff; --foco: #fff; scroll-margin-top: 50px; }
-.alertas h2 { margin-bottom: 12px; color: #fff; }
+.alertas { padding-block: 44px; scroll-margin-top: 50px; }
+.alertas-caja { padding: 26px 22px 24px; border-radius: 28px; background: var(--azul); color: #fff; --foco: #fff; box-shadow: var(--sombra); }
+.alertas-dibujo { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 16px; border-radius: 18px; background: #f6ead3; color: #083d54; }
+.alertas-dibujo .icono { width: 30px; height: 30px; }
+.alertas h2 { margin-bottom: 10px; color: #fff; font-size: clamp(1.625rem, 1.3rem + 1.5vw, 2.125rem); line-height: 1.1; }
 .alertas-ayuda { margin-top: 12px; padding-left: 13px; border-left: 4px solid var(--coral); font-weight: 650; }
 .alertas-botones { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-top: 20px; }
 .alertas-botones .boton { min-height: 58px; }
@@ -422,7 +436,7 @@ button { font: inherit; }
 }
 .como-dibujo::before {
   content: counter(como); position: absolute; left: 8px; top: 8px; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px;
-  border-radius: 50%; background: #f6ead3; color: #083d54; font-size: 1rem; font-weight: 850; line-height: 1;
+  border-radius: 50%; background: #f6ead3; color: #083d54; font-size: 1rem; font-weight: 800; line-height: 1;
 }
 .como-calles { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgb(246 234 211 / .22); stroke-width: 7; }
 .como-pin { position: absolute; left: calc(50% - 13px); top: 18px; width: 26px; height: 35px; fill: var(--coral); stroke: #fff; stroke-width: 2.5; }
@@ -441,13 +455,29 @@ button { font: inherit; }
 .pastilla[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
 .pastilla:active { transform: scale(.96); }
 
-.mapa-marco { position: relative; min-height: 57vh; min-height: max(57svh, 320px); margin-top: 14px; border-radius: 26px; background: #cfe3ec; box-shadow: var(--sombra); }
+/* Una sola tarjeta: qué ver, el mapa y qué significa cada color */
+.mapa-tarjeta { border-radius: 26px; background: var(--tarjeta); box-shadow: var(--sombra); overflow: hidden; overflow: clip; }
+.capas { display: flex; flex-wrap: wrap; gap: 0 4px; padding: 5px 8px; }
+.capa {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 46px; padding: 6px 9px; border: 0; border-radius: 14px;
+  background: none; color: var(--texto); font: inherit; font-size: 1rem; font-weight: 700; line-height: 1.2; cursor: pointer; touch-action: manipulation;
+}
+/* El cuadrito con su visto: se entiende que se prende y se apaga */
+.capa::before {
+  content: ""; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--borde-campo); border-radius: 7px;
+  color: #fff; font-size: .9375rem; font-weight: 900; line-height: 1;
+}
+.capa[aria-pressed="true"]::before { content: "✓"; border-color: #14698a; background: #14698a; }
+.capa:focus-visible { outline-offset: -3px; }
+.mapa-notas { display: grid; gap: 2px; padding: 0 16px 16px; color: var(--suave); font-size: 1rem; }
+
+.mapa-marco { position: relative; min-height: 57vh; min-height: max(57svh, 320px); background: #cfe3ec; }
 .mapa-caja { position: relative; height: 100%; }
 .mapa {
   --alto-mapa: max(57vh, 320px);     /* lo usa la ventana de los reportes para no ser más alta que el mapa */
   position: relative; isolation: isolate; z-index: 0;
   height: 57vh; height: 57svh; min-height: 320px;
-  border-radius: 26px; overflow: hidden; background: #cfe3ec;
+  overflow: hidden; background: #cfe3ec;
 }
 @supports (height: 1svh) { .mapa { --alto-mapa: max(57svh, 320px); } }
 .mapa-aviso { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100%; padding: 20px; color: #14303c; font-weight: 650; text-align: center; }
@@ -473,20 +503,14 @@ button { font: inherit; }
 }
 .letra-a {
   display: grid; place-items: center; width: 30px; height: 30px;
-  border: 2px solid #fff; border-radius: 9px; background: var(--azul); color: #fff; font-size: 1rem; font-weight: 850; line-height: 1;
+  border: 2px solid #fff; border-radius: 9px; background: var(--azul); color: #fff; font-size: 1rem; font-weight: 800; line-height: 1;
 }
-.leyenda { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font-size: 1rem; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 14px 16px 10px; font-size: 1rem; }
 .leyenda li { display: flex; align-items: center; gap: 8px; }
 .leyenda .letra-a { width: 24px; height: 24px; border-radius: 7px; font-size: .875rem; }
 .raya { width: 26px; height: 5px; border-radius: 3px; }
 .raya-rio { background: var(--rio); }
 .raya-canal { border-radius: 0; background: repeating-linear-gradient(90deg, var(--rio) 0 8px, transparent 8px 12px); }
-.falta-canal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; font-weight: 650; }
-/* El canal que se dibujó en este celular y todavía nadie aprueba se ve más claro */
-.cauce-mio { opacity: .75; }
-/* El nombre que se queda sobre un dibujo por aprobar, cuando lo abre un moderador */
-.leaflet-tooltip.rotulo { padding: 8px 13px; border: 0; border-radius: 999px; background: var(--azul); color: #fff; font: inherit; font-weight: 750; line-height: 1.2; }
-.leaflet-tooltip-top.rotulo::before { border-top-color: var(--azul); }
 
 /* La bola de color de cada reporte: verde, amarilla o roja, con borde blanco */
 .bola { flex: none; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: var(--borde-campo); box-shadow: 0 0 0 1px var(--borde-campo); }
@@ -523,11 +547,6 @@ button { font: inherit; }
 .mapa.con-ventana ~ .guia { visibility: hidden; }
 .sin-dedo .guia-dedo { display: none; }
 
-/* Mientras se dibuja un canal, cada toque es un punto: nada de lo que está en el mapa responde */
-.mapa.dibujando { cursor: crosshair; }
-.mapa.dibujando .leaflet-interactive { pointer-events: none; }
-.mapa.dibujando .pin { display: none; }
-
 /* La tarjeta que sale al marcar un lugar */
 .ficha-lugar {
   position: absolute; inset-inline: 10px; bottom: 10px; z-index: 6; display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px;
@@ -558,14 +577,13 @@ button { font: inherit; }
 .reportar-nombre h2 { font-size: 1.1875rem; font-weight: 800; letter-spacing: -.015em; line-height: 1.2; }
 .reportar-nombre p { color: var(--suave); font-size: 1rem; line-height: 1.25; }
 .avance { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding-inline: 4px; }
-.avance-2 { grid-template-columns: 1fr 1fr; }
 .avance span { height: 6px; border-radius: 3px; background: var(--gris-fondo); overflow: hidden; }
 .avance span::before { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--coral); transform: scaleX(0); transform-origin: left; }
 .avance .hecho::before { transform: none; }
 
 .reportar-mapa { position: relative; min-height: 0; }
 .reportar-mapa .mapa-caja { height: 100%; }
-.reportar-mapa .mapa { height: clamp(112px, 21vh, 190px); min-height: 0; border-radius: 0; }
+.reportar-mapa .mapa { height: clamp(112px, 21vh, 190px); min-height: 0; }
 .reportar[data-paso="1"] .reportar-mapa .mapa { height: 100%; }
 @media (max-width: 759px) {
   .reportar:not([data-paso="1"]) .leaflet-control-zoom { display: none; }
@@ -576,17 +594,12 @@ button { font: inherit; }
 
 .reportar-cuerpo { min-height: 0; padding: 18px 18px 8px; overflow: hidden auto; overscroll-behavior: contain; }
 .reportar[data-paso="1"] .reportar-cuerpo { padding-bottom: 0; }
-.paso-titulo { font-size: 1.75rem; font-weight: 850; letter-spacing: -.03em; line-height: 1.1; }
+.paso-titulo { font-size: 1.75rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .paso-titulo:focus { outline: none; }
 .seccion .reportar h3, .reportar h3 { margin: 0 0 12px; }
 .reportar[data-paso="1"] h3 { margin-bottom: 4px; }
 .paso-ayuda { font-size: 1.125rem; line-height: 1.35; }
 .paso-otro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borde); font-weight: 650; }
-/* Los botones de borrar van sobre el mapa: así queda más grande, y no cambia de tamaño al dibujar */
-.canal-botones { position: absolute; inset-inline: 10px; bottom: 34px; z-index: 6; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; }
-.canal-botones .boton { min-height: 48px; padding: 0 16px; background: var(--tarjeta); color: var(--texto); box-shadow: 0 8px 22px rgb(3 30 44 / .34); pointer-events: auto; }
-.canal-ubicacion { width: 100%; margin-top: 10px; }
-#canal .paso-ayuda { min-height: 2.7em; }
 .cercanas { margin-bottom: 4px; }
 .cercanas .pastillas { margin-top: 8px; }
 .reportar .campo-titulo { margin-top: 14px; }
@@ -600,9 +613,6 @@ button { font: inherit; }
   display: flex; align-items: center; gap: 11px; min-height: 64px; padding: 9px 13px;
   border: 2px solid var(--borde); border-radius: 18px; background: var(--tarjeta); font-weight: 750; line-height: 1.15;
 }
-.opciones-3 { grid-template-columns: repeat(3, 1fr); }
-.opciones-3 .opcion:last-child { grid-column: auto; }
-.opciones-3 .opcion span { flex-direction: column; justify-content: center; gap: 4px; padding: 12px 4px 10px; }
 .opcion .icono { width: 34px; height: 34px; stroke-width: 1.7; color: var(--enlace); }
 .opcion input:checked + span { background: var(--azul); border-color: var(--azul); color: #fff; }
 .opcion input:checked + span .icono { color: #fff; }
@@ -613,7 +623,7 @@ button { font: inherit; }
 .gravedad { position: relative; cursor: pointer; touch-action: manipulation; }
 .gravedad span {
   display: flex; align-items: center; justify-content: flex-start; gap: 14px; min-height: 82px; padding: 12px 20px;
-  border: 5px solid transparent; border-radius: 22px; font-size: 1.375rem; font-weight: 850; line-height: 1.15; letter-spacing: -.015em;
+  border: 5px solid transparent; border-radius: 22px; font-size: 1.375rem; font-weight: 800; line-height: 1.15; letter-spacing: -.015em;
 }
 .gravedad .icono { width: 40px; height: 40px; stroke-width: 2.2; }
 .gravedad[data-gravedad="1"] span { background: var(--verde); color: #04210f; }
@@ -637,7 +647,7 @@ button { font: inherit; }
 .reportar-pie { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
 .reportar-pie .boton { width: 100%; min-height: 62px; font-size: 1.1875rem; }
 /* Mientras falte algo, el botón no compite con la pregunta */
-.reportar.falta #paso-siguiente, .reportar.falta #canal-siguiente { background: var(--gris-fondo); color: var(--texto); filter: none; }
+.reportar.falta #paso-siguiente { background: var(--gris-fondo); color: var(--texto); filter: none; }
 
 .paso-final { display: grid; justify-items: center; padding-top: 11vh; }
 .final-dibujo { width: 148px; height: 148px; fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
@@ -652,9 +662,12 @@ button { font: inherit; }
   position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1050;
   display: flex; align-items: center; gap: 9px; min-height: 60px; padding: 0 24px;
   border: 2px solid #fff; border-radius: 999px; background: var(--coral); color: var(--coral-texto);
-  font: inherit; font-size: 1.125rem; font-weight: 850; text-decoration: none; cursor: pointer; box-shadow: 0 10px 28px -6px rgb(3 24 36 / .55);
+  font: inherit; font-size: 1.125rem; font-weight: 800; text-decoration: none; cursor: pointer; box-shadow: 0 10px 28px -6px rgb(3 24 36 / .55);
 }
 .flotante:active { transform: scale(.96); }
+/* Al bajar leyendo queda solo el dibujo. El nombre sigue ahí para quien usa lector de pantalla */
+.flotante.chico { gap: 0; padding: 0 17px; }
+.flotante.chico .flotante-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Mensaje corto que aparece abajo unos segundos */
 .globo {
@@ -691,10 +704,11 @@ legend { padding: 0; }
 .calles > * { min-width: 0; }
 .aviso:not([hidden]) + .calles { margin-top: 18px; }
 .recientes { scroll-margin-top: 76px; }
-.seccion .recientes h3 { margin-top: 0; font-size: 1.625rem; font-weight: 850; letter-spacing: -.025em; }
+.seccion .recientes h3 { margin-top: 0; font-size: 1.625rem; font-weight: 800; letter-spacing: -.025em; }
 .reportes { display: grid; gap: 12px; }
 .vacio { color: var(--suave); }
 .reportes > .vacio { display: grid; justify-items: center; gap: 12px; padding: 30px 20px; border: 3px dashed var(--borde); border-radius: 24px; font-size: 1.125rem; font-weight: 600; text-align: center; text-wrap: balance; }
+.reportes > .vacio .boton { margin-top: 4px; font-size: 1.0625rem; }
 .vacio-dibujo { width: 150px; height: 84px; fill: none; stroke: var(--borde-campo); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .reporte { position: relative; border-radius: var(--radio); background: var(--tarjeta); box-shadow: var(--sombra); overflow: hidden; }
 .reporte::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; background: var(--borde-campo); }
@@ -741,9 +755,9 @@ legend { padding: 0; }
   background: #08384d linear-gradient(var(--color-seccion), var(--azul-hondo)); color: var(--texto);
 }
 .seccion-cielo { --color-seccion: var(--celeste); margin-top: 0; background: var(--celeste); }
-.seccion-mar { padding-bottom: 96px; }
+.seccion-mar { padding-bottom: 88px; }
 
-.fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr)); gap: 12px; }
 .grafico + .fichas, .aviso:not([hidden]) + .fichas { margin-top: 26px; }
 .ficha {
   display: grid; align-content: start; gap: 5px;
@@ -752,7 +766,7 @@ legend { padding: 0; }
 /* En el celular, la ficha del clima de ahora ocupa todo el ancho */
 @media (max-width: 520px) { .ficha-ancha { grid-column: 1 / -1; } }
 .ficha-titulo { display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: 1rem; font-weight: 650; line-height: 1.25; }
-.ficha-dato { font-size: 2rem; font-weight: 850; line-height: 1.08; letter-spacing: -.035em; }
+.ficha-dato { font-size: 2rem; font-weight: 800; line-height: 1.08; letter-spacing: -.035em; }
 .ficha-detalle { font-size: 1rem; line-height: 1.4; }
 .ficha-fuerte { font-weight: 700; }
 .ficha[data-nivel="2"] { border: 3px solid var(--amarillo); padding: 15px; }
@@ -774,13 +788,13 @@ legend { padding: 0; }
 .dia[data-nivel="2"] { border-left-color: var(--amarillo); }
 .dia[data-nivel="3"] { border-left-color: var(--rojo); }
 .dia-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
-.dia-nombre { font-size: 1.375rem; font-weight: 850; letter-spacing: -.02em; }
+.dia-nombre { font-size: 1.375rem; font-weight: 800; letter-spacing: -.02em; }
 .dia-consejo { font-weight: 500; }
 
 /* Las figuras: la ola al lado de una persona y la lluvia en baldes (js/figuras.js) */
 .figura { margin-top: 20px; }
 .figura-frase { font-size: 1.1875rem; line-height: 1.35; text-wrap: balance; }
-.figura-frase strong { display: block; margin-block: 2px 4px; font-size: clamp(3.5rem, 19vw, 7.5rem); font-weight: 900; line-height: .9; letter-spacing: -.06em; }
+.figura-frase strong { display: block; margin-block: 2px 4px; font-size: clamp(3.25rem, 17vw, 6.75rem); font-weight: 800; line-height: .94; letter-spacing: -.055em; }
 .figura-ola svg { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 0 0 20px 20px; overflow: hidden; }
 .fig-ola-agua { fill: #2f9db4; }
 .fig-ola-fondo { fill: #1b7690; }
@@ -790,6 +804,7 @@ legend { padding: 0; }
 .fig-regla { stroke: rgb(255 255 255 / .28); stroke-width: 1.5; }
 .fig-peligro { stroke: #ff8b98; stroke-width: 3; stroke-dasharray: 9 8; }
 .fig-letra { fill: #fff; font-size: 14px; font-weight: 700; }
+.fig-letra-suelo { fill: #3d2a08; }
 .fig-letra-peligro { fill: #ffb4bd; font-weight: 800; }
 
 .baldes { display: grid; grid-template-columns: repeat(var(--cuantos, 5), 1fr); gap: 4px 8px; max-width: 520px; margin-top: 16px; }
@@ -797,8 +812,10 @@ legend { padding: 0; }
 .balde-lata { fill: var(--tarjeta); stroke: var(--borde-campo); stroke-width: 3; stroke-linejoin: round; }
 .balde-asa { fill: none; stroke: var(--borde-campo); stroke-width: 3; stroke-linecap: round; }
 .balde-agua { fill: var(--rio); }
-.baldes-marcas { position: relative; height: 46px; max-width: 520px; margin-top: 6px; font-weight: 700; line-height: 1.25; }
+.baldes-marcas { position: relative; height: 50px; max-width: 520px; margin-top: 6px; font-weight: 700; line-height: 24px; white-space: nowrap; }
 .baldes-marcas span { position: absolute; top: 0; padding-left: 8px; border-left: 3px solid var(--borde-campo); }
+/* Cada nombre en su renglón: así nunca se montan */
+.baldes-marcas .marca-2 { padding-top: 26px; }
 .baldes-marcas .marca-2 { border-color: var(--amarillo); color: var(--n2); }
 .baldes-marcas .marca-3 { border-color: var(--rojo); color: var(--n3); }
 .figura-nota { margin-top: 8px; color: var(--suave); font-size: 1rem; }
@@ -843,7 +860,7 @@ legend { padding: 0; }
 
 /* ===== 14. SERVICIOS Y DIRECTORIO ===== */
 .farmacia { display: grid; gap: 12px; padding: 24px 22px; border-radius: 26px; background: var(--azul); color: #fff; --foco: #fff; box-shadow: var(--sombra); }
-.farmacia-titulo { display: flex; align-items: center; gap: 13px; font-size: 1.375rem; font-weight: 850; line-height: 1.15; letter-spacing: -.02em; }
+.farmacia-titulo { display: flex; align-items: center; gap: 13px; font-size: 1.375rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
 .farmacia-titulo .icono { width: 46px; height: 46px; padding: 9px; border-radius: 15px; background: #fff; color: #1c7f49; stroke-width: 2.4; }
 .farmacia-local { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .farmacia-nombre { font-size: 1.1875rem; font-weight: 750; }
@@ -856,10 +873,11 @@ legend { padding: 0; }
 .corte-luz .corte-dibujo { background: #ffe08a; color: #5a3d00; }
 .corte-agua .corte-dibujo { background: #bfe3f5; color: #0b4f6c; }
 .corte-ahora .corte-dibujo { background: #33424a; color: #e6edf0; }
-.corte-dato { font-size: 1.3125rem; font-weight: 850; line-height: 1.2; letter-spacing: -.02em; }
+.corte-dato { font-size: 1.3125rem; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
 .telefonos { display: grid; gap: 10px; }
 .telefono { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 16px; border-radius: 20px; background: var(--tarjeta); box-shadow: var(--sombra); }
 .telefono-nombre { font-weight: 700; }
+.telefono:only-child { grid-column: 1 / -1; }
 
 #directorio-filtros .campo-titulo { margin-top: 0; }
 #directorio-filtros .pastillas { margin-top: 12px; }
@@ -869,8 +887,15 @@ legend { padding: 0; }
 .negocio-nombre { font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -.015em; }
 .negocio-categoria { display: flex; align-items: center; gap: 8px; color: var(--suave); font-weight: 650; }
 .negocio-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.inscribir { margin-top: 20px; }
-.inscribir > summary { min-height: 52px; font-size: 1.1875rem; font-weight: 800; }
+.inscribir { max-width: 860px; margin-top: 20px; border-radius: 26px; background: var(--arena); }
+.inscribir > summary { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 14px 16px; padding: 20px 18px; border-radius: 26px; line-height: 1.35; list-style: none; cursor: pointer; }
+.inscribir > summary::-webkit-details-marker { display: none; }
+.inscribir-dibujo { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--azul); color: #f6ead3; }
+.inscribir-dibujo .icono { width: 32px; height: 32px; stroke-width: 1.8; }
+.inscribir-texto strong { display: block; font-size: 1.25rem; font-weight: 800; letter-spacing: -.015em; }
+.inscribir > summary .boton { grid-column: 1 / -1; }
+.inscribir[open] > summary .boton { display: none; }
+.inscribir .tarjeta-formulario { padding-top: 0; border: 0; background: none; }
 .tarjeta-formulario { max-width: 560px; margin-top: 6px; }
 .tarjeta-formulario .campo-titulo:first-child { margin-top: 0; }
 .tarjeta-formulario .boton { margin-top: 14px; }
@@ -897,10 +922,9 @@ legend { padding: 0; }
 .turismo-lugar h3 { margin: 0; font-size: 1.25rem; }
 
 /* ===== 16. PIE DE PÁGINA ===== */
-.pie { position: relative; --color-seccion: var(--azul-hondo); padding-block: 40px 120px; background: var(--azul-hondo); color: #f6ead3; --enlace: #fff; --foco: #fff; }
+.pie { position: relative; --color-seccion: var(--azul-hondo); padding-block: 40px 56px; background: var(--azul-hondo); color: #f6ead3; --enlace: #fff; --foco: #fff; }
 .seccion-visitar { padding-bottom: 96px; }
 .pie .ancho { display: grid; gap: 14px; }
-.pie-corto { padding-bottom: 36px; }       /* sin el espacio del botón flotante */
 .pie-aviso { font-size: 1.1875rem; line-height: 1.4; color: #fff; }
 .pie-enlaces { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .pie-enlaces a, .pie-proyecto { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
@@ -934,7 +958,7 @@ legend { padding: 0; }
 .panel-contenido #panel-aviso { margin-bottom: 16px; }
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .cifra { padding: 14px 16px; border-radius: 20px; background: var(--tarjeta); box-shadow: var(--sombra); }
-.cifra-valor { font-size: 2.125rem; font-weight: 850; line-height: 1.1; letter-spacing: -.03em; }
+.cifra-valor { font-size: 2.125rem; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
 .cifra-nombre { color: var(--suave); font-size: 1rem; font-weight: 600; }
 
 /* Siete barras, una por día */
@@ -954,7 +978,20 @@ legend { padding: 0; }
 .negocio .mensaje { margin-top: 8px; }
 .panel .tarjeta-formulario { max-width: none; margin-top: 0; }
 .boton-emergencia { background: var(--rojo); color: #fff; }
-#cambiar-emergencia { min-height: 62px; font-size: 1.25rem; font-weight: 850; }
+/* Dibujar canales: el mapa y, al lado o debajo, las preguntas (js/canales.js) */
+.taller { border-radius: 26px; background: var(--tarjeta); box-shadow: var(--sombra); overflow: hidden; overflow: clip; }
+.taller-mapa { position: relative; }
+.taller-datos { display: grid; align-content: start; gap: 14px; padding: 18px 18px 22px; }
+.taller-datos .campo-titulo { margin: 0 0 7px; }
+.taller-datos label.campo-titulo { margin-bottom: -7px; }
+.taller-paso { min-height: 2.6em; font-size: 1.1875rem; font-weight: 750; line-height: 1.3; }
+.opciones-3 { grid-template-columns: repeat(3, 1fr); }
+.opciones-3 .opcion:last-child { grid-column: auto; }
+.opciones-3 .opcion span { flex-direction: column; justify-content: center; gap: 4px; padding: 12px 4px 10px; }
+/* Los botones de borrar van sobre el mapa: así no cambia de tamaño al dibujar */
+.canal-botones { position: absolute; inset-inline: 10px; bottom: 34px; z-index: 6; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; }
+.canal-botones .boton { min-height: 48px; padding: 0 16px; background: var(--tarjeta); color: var(--texto); box-shadow: 0 8px 22px rgb(3 30 44 / .34); pointer-events: auto; }
+#cambiar-emergencia { min-height: 62px; font-size: 1.25rem; font-weight: 800; }
 
 @media (min-width: 900px) {
   .panel { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
@@ -965,6 +1002,8 @@ legend { padding: 0; }
   .lateral [aria-current="page"] { border-left-color: var(--coral); background: rgb(255 255 255 / .1); }
   .lateral .cuenta { margin-left: auto; }
   .panel-contenido { padding: 30px 34px 60px; }
+  .taller { display: grid; grid-template-columns: 1.35fr 1fr; }
+  .taller .mapa { height: 100%; min-height: 480px; }
 }
 
 /* ===== 18. PRESENTACIÓN (landing.html) ===== */
@@ -1031,17 +1070,14 @@ legend { padding: 0; }
 @media (min-width: 760px) {
   .ancho { padding-inline: 28px; }
   .menu ul { padding-inline: 14px; }
-  .seccion { padding-block: 84px 100px; }
+  .seccion { padding-block: 72px 84px; }
   .seccion h2 { margin-bottom: 20px; }
   .borde-olas { height: 58px; }
   .portada { --horizonte: .50; --orilla: .80; min-height: max(620px, min(calc(100vh - 56px), 900px)); }
   .portada-reja { padding-block: 34px 74px; }
   .portada .lema { font-size: 1.5rem; }
-  .portada-datos { display: grid; grid-template-columns: minmax(0, 560px) auto; align-items: end; justify-content: space-between; gap: 14px 30px; }
-  .escena-leyenda { grid-column: 1 / -1; margin-bottom: 0; }
-  .portada-botones { grid-template-columns: auto auto; margin-top: 0; }
-  .portada-botones .boton { min-height: 64px; padding-inline: 26px; font-size: 1.125rem; }
-  .ir-a-alertas { grid-column: 2; margin-top: 0; }
+  .portada-datos { max-width: 640px; }
+  .portada-botones .boton { min-height: 60px; padding-inline: 26px; font-size: 1.125rem; }
   .indicador { padding: 22px 22px 20px; }
   .indicador-nivel { font-size: clamp(1.75rem, 3vw, 2.5rem); }
   .como { max-width: 760px; gap: 18px; }
@@ -1090,8 +1126,32 @@ legend { padding: 0; }
   .baldes, .baldes-marcas { max-width: none; }
 
   /* El mapa a la izquierda y la lista a la derecha */
-  .calles { grid-template-columns: 1.55fr 1fr; gap: 32px 40px; align-items: start; }
+  .calles { grid-template-columns: 1.55fr 1fr; gap: 32px 40px; }
+  .calles-mapa { align-self: start; }
+  /* Sin reportes, la invitación llena el alto del mapa */
+  .recientes { display: flex; flex-direction: column; }
+  .reportes:has(> .vacio) { flex: 1; }
+  .reportes > .vacio { align-content: center; }
+
+  /* Las alertas: el texto a la izquierda y los botones a la derecha */
+  .alertas { padding-block: 64px; }
+  .alertas-caja { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 28px; padding: 38px 40px; }
+  .alertas-caja > * { grid-column: 2; }
+  .alertas-dibujo { grid-column: 1; grid-row: 1 / span 3; width: 72px; height: 72px; margin: 0; border-radius: 24px; }
+  .alertas-dibujo .icono { width: 38px; height: 38px; }
+  .alertas-botones { grid-column: 3; grid-row: 1 / span 6; flex-direction: column; align-self: center; margin: 0; }
+  .inscribir > summary { grid-template-columns: 56px 1fr auto; padding: 22px 26px; }
+  .inscribir > summary .boton { grid-column: 3; }
   .mapa, .mapa-marco { min-height: 520px; }
+}
+
+@media (min-width: 1000px) {
+  /* Los indicadores a la izquierda, los botones a la derecha y la señal del mar arriba, en el cielo */
+  .portada-datos { display: grid; grid-template: "datos botones" 1fr "datos alertas" auto / minmax(0, 560px) auto; justify-content: space-between; gap: 10px 30px; max-width: none; }
+  .escena-leyenda { position: absolute; right: 28px; top: 26px; margin: 0; white-space: nowrap; }
+  .indicadores { grid-area: datos; }
+  .portada-botones { grid-area: botones; flex-wrap: nowrap; align-self: end; margin: 0; }
+  .ir-a-alertas { grid-area: alertas; margin: 0; }
 }
 
 /* ===== 20. MOVIMIENTO ===== */
@@ -1100,7 +1160,7 @@ legend { padding: 0; }
      haría que quien llega desde una alerta se pase de largo de su sección. */
   html.lista { scroll-behavior: smooth; }
 
-  .boton, .boton-redondo, .pastilla, .flotante, .boton-voto, .indicador, .opcion span, .gravedad span { transition: transform .2s var(--curva), background-color .2s, border-color .2s, color .2s, filter .2s; }
+  .boton, .boton-redondo, .pastilla, .capa::before, .flotante, .boton-voto, .indicador, .opcion span, .gravedad span { transition: transform .2s var(--curva), background-color .2s, border-color .2s, color .2s, filter .2s; }
   .menu ul::before { transition: transform .45s var(--curva), width .45s var(--curva); }
   .escena-lienzo { transition: opacity 1.2s ease-out; }
 
@@ -1198,6 +1258,8 @@ legend { padding: 0; }
   @keyframes trazar { from { stroke-dashoffset: 330; } }
   @keyframes trazar-visto { from { stroke-dashoffset: 90; } }
   .globo { animation: ficha-sube .4s var(--curva); }
+  .flotante { animation: flotar .3s var(--curva); }
+  @keyframes flotar { from { opacity: 0; transform: translateY(16px) scale(.9); } }
 
   .fig-crece, .balde-agua { transition: transform .5s var(--curva); }
 

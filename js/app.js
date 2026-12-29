@@ -11,17 +11,16 @@
    7. Dónde se guardan los reportes (Supabase o este celular)
    8. Reportes: lista, mapa y votos
    9. Reportar una calle, paso a paso
-  10. Dibujar un canal que falta en el mapa
-  11. Fotos
-  12. Reportes que esperan señal
-  13. Emergencia
-  14. Servicios y turismo
-  15. Directorio
-  16. Compartir por WhatsApp
-  17. Alertas en este celular
-  18. Arranque
+  10. Fotos
+  11. Reportes que esperan señal
+  12. Emergencia
+  13. Servicios y turismo
+  14. Directorio
+  15. Compartir por WhatsApp
+  16. Alertas en este celular
+  17. Arranque
 
-  Las funciones cortas que se repiten (crear, pedir, fechas...) están en js/ayudas.js,
+  Las funciones que se comparten con el panel (crear, pedir, fechas, el mapa...) están en js/ayudas.js,
   la regla de niveles en js/niveles.js, el mar de la portada en js/escena.js y los
   dibujos de la ola y los baldes en js/figuras.js.
 
@@ -50,19 +49,21 @@
     negocios: [],
     faltanNegocios: "",  // qué decir si no se pudieron cargar los de Supabase
     tramos: null,        // ríos y quebradas de OpenStreetMap
-    cauces: [],          // canales que dibujaron los vecinos y aprobó un moderador
+    cauces: [],          // canales y quebradas que dibujaron los moderadores en el panel
     faltanCauces: false  // true: no se pudieron cargar
   };
 
-  // Funciones pequeñas que se comparten con el panel: están en js/ayudas.js
+  // Funciones que se comparten con el panel: están en js/ayudas.js
   const {
-    $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar, preguntar,
+    $, crear, dibujo, icono, bola, botonLlamar, enlaceSeguro, enlaceWhatsApp, soloNumeros, esNumero, decir, avisar,
     caja, pedir, traer, idNuevo, GRAVEDAD, VOTOS_PARA_OCULTAR,
     MESES, dos, mayuscula, enEcuador, ahora, textoFecha, textoHora, textoFechaHora, hoy,
-    sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto, numero, metros, milimetros, grados, largoDe, largoEnPalabras,
-    conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto
+    sumarDias, nombreDia, fechaLarga, fechaCorta, haceCuanto, numero, metros, milimetros, grados,
+    conSupabase, claveSecreta, supabase, conDatos, nombreMini, urlFoto,
+    cargarLeaflet, nuevoMapa, enLaZona, lineaValida, RIO, TIPO_DE_CAUCE, traerRios, pedirUbicacion
   } = window.Ayudas;
 
+  const UNA_SEMANA = 7 * 24 * 60 * 60 * 1000;
   const tresDias = () => [0, 1, 2].map((n) => sumarDias(hoy(), n));
 
   function textoNivel(nivel) {
@@ -102,9 +103,21 @@
 
   /* ========== 2. PORTADA ========== */
 
-  const URL_MAR_EXTRA = "https://marine-api.open-meteo.com/v1/marine" +
-    "?latitude=" + C.PUNTO_MAR.lat + "&longitude=" + C.PUNTO_MAR.lon +
-    "&hourly=sea_level_height_msl,sea_surface_temperature&timezone=America%2FGuayaquil&forecast_days=4";
+  /*
+    El pronóstico se le pide a Open-Meteo, que acepta 10 000 pedidos al día por conexión. Los celulares
+    de una operadora comparten conexión: con mucha gente se puede acabar. Si no responde, sirve la copia
+    que el programa de alertas guarda en Supabase cada vez que revisa (scripts/alertas.mjs).
+  */
+  const COPIA_FRESCA = 90 * 60000;    // Open-Meteo cambia cada hora: una copia de hace poco vale como nueva
+  async function traerPronostico(clave, url) {
+    const r = await traer(clave, () => pedir(url));
+    if (!r.viejo || !conSupabase) return r;
+    const filas = await supabase("/rest/v1/pronostico?select=datos,actualizado&clave=eq." + clave, null, null, 8000).catch(() => null);
+    const copia = filas && filas[0], momento = copia ? new Date(copia.actualizado).getTime() : 0;
+    if (!(momento > (r.momento || 0))) return r;             // lo que ya tenía este celular es más nuevo
+    caja.guardar(clave, { datos: copia.datos, momento });
+    return { datos: copia.datos, momento, viejo: Date.now() - momento > COPIA_FRESCA };
+  }
 
   async function cargarTiempo() {
     // Mientras llegan los datos nuevos se muestran los guardados
@@ -114,10 +127,10 @@
     }
     pintarTiempo();
     await Promise.all([
-      traer("clima", () => pedir(N.urlClima(C.CENTRO))).then((r) => { estado.clima = r; pintarTiempo(); }),
-      traer("mar", () => pedir(N.urlMar(C.PUNTO_MAR))).then((r) => { estado.mar = r; pintarTiempo(); }),
+      traerPronostico("clima", N.urlClima(C.CENTRO)).then((r) => { estado.clima = r; pintarTiempo(); }),
+      traerPronostico("mar", N.urlMar(C.PUNTO_MAR)).then((r) => { estado.mar = r; pintarTiempo(); }),
       // Esta es opcional: si falla, la página sigue igual, sin esas dos fichas
-      traer("marExtra", () => pedir(URL_MAR_EXTRA)).then((r) => { estado.marExtra = r; pintarTiempo(); })
+      traerPronostico("marExtra", N.urlMarExtra(C.PUNTO_MAR)).then((r) => { estado.marExtra = r; pintarTiempo(); })
     ]);
   }
 
@@ -513,32 +526,19 @@
       const maxima = (d.temperature_2m_max || [])[i], minima = (d.temperature_2m_min || [])[i];
       return crear("article", { class: "dia", "data-nivel": n }, encabezado,
         crear("p", null, crear("strong", null, CIELO[(d.weather_code || [])[i]] || "Sin datos del cielo"),
-          esNumero(maxima) && esNumero(minima) && ". Entre " + numero(minima) + " y " + grados(maxima)),
+          esNumero(maxima) && esNumero(minima) && ". Entre " + numero(minima) + "\u00a0y\u00a0" + grados(maxima)),
         crear("p", null, total === 0 ? "Sin lluvia" : "Lluvia: " + milimetros(total),
-          esNumero(probable) && total > 0 && ", probabilidad " + numero(probable) + " %"),
+          esNumero(probable) && total > 0 && ", probabilidad " + numero(probable) + "\u00a0%"),
         fuerte && crear("p", null, "Más fuerte cerca de las " + fuerte.t.slice(11)));
     }));
   }
 
   /* ========== 6. MAPA Y RÍOS ========== */
 
-  const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist/";
   let mapa = null;
   const capas = {};
 
-  // El mapa se carga al final: si la señal es mala, los niveles ya se ven.
-  // "integrity" comprueba que el archivo no haya sido cambiado por nadie.
-  function cargarLeaflet() {
-    const poner = (etiqueta, atributos) => new Promise((listo, fallo) => {
-      const el = crear(etiqueta, { ...atributos, crossorigin: "", onload: listo, onerror: () => { el.remove(); fallo(new Error("Sin mapa")); } });
-      document.head.append(el);
-    });
-    return Promise.all([
-      poner("link", { rel: "stylesheet", href: LEAFLET + "leaflet.css", integrity: "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" }),
-      window.L || poner("script", { src: LEAFLET + "leaflet.js", integrity: "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" })
-    ]);
-  }
-
+  // El mapa se carga al final: si la señal es mala, los niveles ya se ven
   async function iniciarMapa() {
     const lienzo = $("lienzo");
     lienzo.replaceChildren(crear("p", { class: "mapa-aviso" }, "Cargando el mapa…"));
@@ -548,23 +548,9 @@
         crear("button", { type: "button", class: "boton", onclick: iniciarMapa }, "Intentar otra vez")));
       return;
     }
-    const L = window.L, z = C.ZONA;
-    const conMovimiento = !matchMedia("(prefers-reduced-motion: reduce)").matches;     // lo pide quien se marea
-    lienzo.replaceChildren();
-    mapa = L.map(lienzo, {
-      center: [C.CENTRO.lat, C.CENTRO.lon], zoom: C.ZOOM, minZoom: 11, maxZoom: 18,
-      maxBounds: L.latLngBounds([z.sur, z.oeste], [z.norte, z.este]).pad(0.25),
-      scrollWheelZoom: false, zoomControl: false,
-      zoomAnimation: conMovimiento, fadeAnimation: conMovimiento, inertia: conMovimiento
-    });
-    L.control.zoom({ zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapa);
+    const L = window.L;
+    mapa = nuevoMapa(lienzo);
     mapa.createPane("pulsos").style.zIndex = 350;            // debajo de los puntos de los reportes
-    mapa.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-    // crossOrigin permite guardar los mosaicos sin llenar la memoria del celular
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, crossOrigin: "anonymous",
-      attribution: '© colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(mapa);
 
     for (const boton of document.querySelectorAll("[data-capa]")) {
       const capa = capas[boton.dataset.capa] = L.layerGroup();
@@ -576,25 +562,19 @@
       });
     }
     mapa.on("zoomstart zoomend", (e) => { acercandose = e.type === "zoomstart"; });
-    mapa.on("click", (e) => tocarMapa(e.latlng));
+    mapa.on("click", (e) => ponerLugar(e.latlng.lat, e.latlng.lng));       // tocar el mapa marca el lugar del reporte
     mapa.on("popupopen popupclose", (e) => lienzo.classList.toggle("con-ventana", e.type === "popupopen"));
     // Con el teclado: las flechas mueven el mapa y Enter marca el centro
-    lienzo.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === lienzo) tocarMapa(mapa.getCenter()); });
+    lienzo.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === lienzo) ponerLugar(mapa.getCenter().lat, mapa.getCenter().lng); });
     // El mapa cambia de tamaño al mudarse a la ventana de reportar, y al girar el celular
-    new ResizeObserver(() => { mapa.invalidateSize({ animate: false }); if (abierta()) centrarPin(); else if (dibujando() && pasoCanal === 2) encuadrarTrazo(); }).observe(lienzo);
+    new ResizeObserver(() => { mapa.invalidateSize({ animate: false }); if (abierta()) centrarPin(); }).observe(lienzo);
     if (lugar) ponerLugar(lugar.lat, lugar.lon); else if (abierta()) acercarAlPueblo();
-    if (dibujando()) prepararMapaParaDibujar();
     pintarGuia();
     llegoAUnPunto = irAlPunto();
     if (llegoAUnPunto) pintarGuia(); else acercarAlVerlo();
     pintarAlbergues();
     pintarMarcas();
     cargarRios();
-  }
-
-  // Tocar el mapa marca el lugar del reporte. Si se está dibujando un canal, agrega un punto.
-  function tocarMapa({ lat, lng }) {
-    if (dibujando()) ponerPunto(lat, lng); else ponerLugar(lat, lng);
   }
 
   // Lleva el mapa a un punto de una sola vez. Leaflet no puede hacerlo mientras se está
@@ -611,25 +591,15 @@
     const inicio = mapa.getCenter(), vigiaMapa = new IntersectionObserver(([f]) => {
       if (!f.isIntersecting) return;
       vigiaMapa.disconnect();
-      if (!lugar && !ventanaAbierta && mapa.getZoom() === C.ZOOM && mapa.getCenter().distanceTo(inicio) < 200) mapa.setView(inicio, C.ZOOM_CALLES);
+      if (!lugar && !abierta() && mapa.getZoom() === C.ZOOM && mapa.getCenter().distanceTo(inicio) < 200) mapa.setView(inicio, C.ZOOM_CALLES);
     }, { threshold: .55 });
     vigiaMapa.observe($("lienzo"));
   }
 
   let llegoAUnPunto = false;                                 // vino a mirar algo: el dedo que enseña estorbaría
   // El panel abre el mapa en un punto con ./?lat=-1.55&lon=-80.81#mapa
-  // y en un dibujo por aprobar con ./?linea=-1.55,-80.81;-1.56,-80.82#mapa
   function irAlPunto() {
     const pedido = new URLSearchParams(location.search), L = window.L;
-    const linea = (pedido.get("linea") || "").split(";").map((p) => p.split(",").map(Number));
-    if (lineaValida(linea)) {
-      mapa.createPane("revisar").style.zIndex = 450;         // encima de los ríos y los reportes
-      L.polyline(linea, { pane: "revisar", color: "#fff", weight: 11, interactive: false }).addTo(mapa);
-      const dibujo = L.polyline(linea, { pane: "revisar", color: "#ff6b4a", weight: 6, interactive: false, className: "por-revisar" }).addTo(mapa);
-      dibujo.bindTooltip("Dibujo por revisar", { permanent: true, direction: "top", className: "rotulo" });
-      mapa.fitBounds(dibujo.getBounds().pad(.3), { maxZoom: 17, animate: false });
-      return true;
-    }
     const lat = Number(pedido.get("lat")), lon = Number(pedido.get("lon"));
     if (!pedido.has("lat") || !enLaZona(lat, lon)) return false;
     llevarMapa(lat, lon, 17);
@@ -637,51 +607,13 @@
     return true;
   }
 
-  const RIO = {
-    river: { nombre: "Río", grosor: 5 },
-    stream: { nombre: "Quebrada", grosor: 2.5 },
-    canal: { nombre: "Canal", grosor: 3, rayas: "8 6" },
-    drain: { nombre: "Canal de desagüe", grosor: 2.5, rayas: "5 6" }
-  };
-  const UNA_SEMANA = 7 * 24 * 60 * 60 * 1000;
-
-  // Pide los ríos a OpenStreetMap y guarda solo lo necesario, para que quepa en el celular
-  async function pedirRios() {
-    const z = C.ZONA;
-    const consulta = '[out:json][timeout:25];way["waterway"~"^(river|stream|canal|drain)$"](' +
-      [z.sur, z.oeste, z.norte, z.este].join(",") + ");out geom;";
-    const r = await pedir("https://overpass-api.de/api/interpreter",
-      { method: "POST", body: new URLSearchParams({ data: consulta }) }, 40000);
-    return (r.elements || []).filter((e) => e.geometry && e.tags && RIO[e.tags.waterway]).map((e) => ({
-      tipo: e.tags.waterway,
-      nombre: e.tags.name || "",
-      puntos: e.geometry.filter(Boolean).map((p) => [+p.lat.toFixed(5), +p.lon.toFixed(5)])
-    }));
-  }
-
-  let notaRios = "";
   async function cargarRios() {
-    const guardado = caja.leer("rios");
-    let tramos = guardado && guardado.tramos, detalle = "";
-    if (!tramos || Date.now() - guardado.momento > UNA_SEMANA) {
-      try {
-        const nuevos = await pedirRios();
-        if (!nuevos.length) throw new Error("Sin ríos");
-        tramos = nuevos;
-        caja.guardar("rios", { momento: Date.now(), tramos });
-      } catch {
-        // Si falla, sirve lo guardado aunque sea viejo; y si no hay, la copia de respaldo
-        if (!tramos) { try { tramos = (await pedir("rios.json")).tramos; } catch { tramos = null; } }
-        detalle = " (datos guardados)";
-      }
-    }
-    estado.tramos = tramos || [];
-    notaRios = !estado.tramos.length ? "No pudimos cargar los ríos. Intenta más tarde."
-      : tramos.length + (tramos.length === 1 ? " tramo de río o quebrada" : " tramos de ríos y quebradas") + " en el mapa" + detalle + ".";
+    const r = await traerRios().catch(() => null);
+    estado.tramos = (r && r.tramos) || [];
     pintarRios();
   }
 
-  // Los canales que dibujaron los vecinos (parte 10)
+  // Los canales y quebradas que dibujaron los moderadores en el panel, porque OpenStreetMap no los tiene
   async function cargarCauces() {
     const r = await leerAlmacen("cauces");
     estado.cauces = Array.isArray(r.datos) ? r.datos : [];
@@ -689,36 +621,32 @@
     pintarRios();
   }
 
-  const TIPO_DE_CAUCE = { "Río": "river", Quebrada: "stream", Canal: "canal" };
-  const puntosValidos = (lista) => Array.isArray(lista) && lista.every((p) => Array.isArray(p) && esNumero(p[0]) && esNumero(p[1]) && enLaZona(p[0], p[1]));
-  const lineaValida = (linea) => puntosValidos(linea) && linea.length > 1;
-
-  const toquesDeCauces = new Map();                          // id del dibujo → su línea en el mapa
+  let riosPintados = "";
   function pintarRios() {
     if (!mapa || !estado.tramos) return;                     // todavía no llegan los de OpenStreetMap
-    const deVecinos = estado.cauces.filter((c) => TIPO_DE_CAUCE[c.tipo] && lineaValida(c.puntos));
-    const publicados = new Set(deVecinos.map((c) => c.id));
-    const mios = misCanales().filter((c) => !publicados.has(c.id));
     const enElMapa = [
-      ...estado.tramos,
-      ...deVecinos.map((c) => ({ id: c.id, tipo: TIPO_DE_CAUCE[c.tipo], nombre: c.nombre, puntos: c.puntos, nota: "Lo dibujaron los vecinos." })),
-      ...mios.map((c) => ({ id: c.id, tipo: TIPO_DE_CAUCE[c.tipo], nombre: c.nombre, puntos: c.puntos, mio: true,
-        nota: conSupabase ? "Lo dibujaste tú. Por ahora solo se ve en este celular: falta que un moderador lo apruebe." : "De demostración: solo se ve en este celular." }))
+      ...estado.tramos.filter((t) => RIO[t.tipo]),
+      ...estado.cauces.filter((c) => TIPO_DE_CAUCE[c.tipo] && lineaValida(c.puntos)).map((c) => ({ ...c, tipo: TIPO_DE_CAUCE[c.tipo], dibujado: true }))
     ];
+    $("nota-rios").textContent = !estado.tramos.length ? "No pudimos cargar los ríos. Intenta más tarde."
+      : enElMapa.length + (enElMapa.length === 1 ? " tramo" : " tramos") + " de ríos, quebradas y canales en el mapa." +
+        (estado.faltanCauces ? " Pueden faltar algunos: no se cargaron todos." : "");
+    // Si nada cambió no se redibuja, para no cerrarle la ventana a quien la está leyendo
+    const ahoraSon = JSON.stringify(enElMapa);
+    if (ahoraSon === riosPintados) return;
+    riosPintados = ahoraSon;
     const L = window.L;
     capas.rios.clearLayers();
-    toquesDeCauces.clear();
     for (const t of enElMapa) {
       const tipo = RIO[t.tipo];
-      if (!tipo) continue;
-      L.polyline(t.puntos, { color: "#1f8fd6", weight: tipo.grosor, dashArray: tipo.rayas, interactive: false, className: t.mio ? "cauce-mio" : t.nota ? "cauce-vecinos" : "" }).addTo(capas.rios);
+      L.polyline(t.puntos, { color: "#1f8fd6", weight: tipo.grosor, dashArray: tipo.rayas, interactive: false, className: t.dibujado ? "cauce-dibujado" : "" }).addTo(capas.rios);
       // Una línea ancha e invisible encima, para poder tocarla con el dedo. Dice el nombre y deja
       // reportar ahí mismo: las calles que se inundan son las que están junto a los ríos.
       const toque = L.polyline(t.puntos, { color: "#1f8fd6", weight: 18, opacity: 0, bubblingMouseEvents: false, className: "rio-toque" });
       toque.bindPopup(crear("div", { class: "ventana" },
         crear("p", { class: "ventana-titulo" }, t.nombre || tipo.nombre + " sin nombre en el mapa"),
         t.nombre && crear("p", null, tipo.nombre),
-        t.nota && crear("p", { class: "ventana-cuando" }, t.nota),
+        t.dibujado && crear("p", { class: "ventana-cuando" }, "Lo dibujaron los moderadores de esta página."),
         crear("button", {
           type: "button", class: "boton boton-coral ventana-reportar",
           onclick: (e) => {
@@ -728,12 +656,7 @@
             ponerLugar(lat, lng);
           }
         }, "Reportar este lugar"))).addTo(capas.rios);
-      if (t.id) toquesDeCauces.set(t.id, toque);
     }
-    const n = deVecinos.length;
-    $("nota-rios").textContent = notaRios +
-      (n ? " Además, " + n + " que dibujaron los vecinos." : "") +
-      (estado.faltanCauces ? " No pudimos cargar los que dibujaron los vecinos." : "");
   }
 
   // ¿La ubicación está en Ecuador? Si alguien cambia la latitud por la longitud, o se olvida
@@ -785,7 +708,7 @@
   // La foto va dentro de un formulario, igual que en la librería oficial de Supabase
   function subirFoto(nombre, foto) {
     const cuerpo = new FormData();
-    cuerpo.append("cacheControl", "3600");
+    cuerpo.append("cacheControl", "604800");                 // una semana: es lo que dura un reporte, y la foto nunca cambia
     cuerpo.append("", foto);
     return supabase("/storage/v1/object/fotos/" + nombre, { method: "POST", body: cuerpo }, null, 60000)
       .catch((e) => { if (!yaExiste(e)) throw e; });
@@ -832,9 +755,7 @@
         throw e;
       }
     },
-    inscribir: (negocio) => supabase("/rest/v1/negocios", conDatos("POST", negocio)),
-    // Si se corta la señal al final y se envía otra vez, la base lo reconoce por su número
-    dibujar: (cauce) => supabase("/rest/v1/cauces", conDatos("POST", cauce)).catch((e) => { if (!yaExiste(e)) throw e; })
+    inscribir: (negocio) => supabase("/rest/v1/negocios", conDatos("POST", negocio))
   };
 
   // Convierte una foto en texto para guardarla en el celular
@@ -871,8 +792,7 @@
     },
     async inscribir(negocio) {
       caja.guardar("demo_negocios", [...(await enElCelular.negocios()), { ...negocio, soloAqui: true }]);
-    },
-    async dibujar() { /* cada celular ya guarda los canales que dibujó: misCanales() */ }
+    }
   };
 
   const almacen = conSupabase ? enSupabase : enElCelular;
@@ -935,7 +855,9 @@
     const visibles = verTodos ? lista : lista.slice(0, EN_LISTA);
     $("reportes-lista").replaceChildren(...(lista.length
       ? visibles.map(filaReporte)
-      : [$("reportes-aviso").hidden && crear("li", { class: "vacio" }, dibujo("d-calle", "vacio-dibujo"), "No hay calles reportadas en los últimos 7 días.")].filter(Boolean)));
+      : [$("reportes-aviso").hidden && crear("li", { class: "vacio" }, dibujo("d-calle", "vacio-dibujo"),
+          crear("p", null, "No hay calles reportadas en los últimos 7 días."),
+          crear("button", { type: "button", class: "boton boton-claro", onclick: abrirVentana }, "Reportar una calle"))].filter(Boolean)));
     $("reportes-mas").hidden = visibles.length === lista.length;
     $("reportes-mas").textContent = "Ver los otros " + (lista.length - visibles.length);
     pintarMarcas();
@@ -1031,6 +953,11 @@
       if (esNuevo) r[tipo]++;
       refrescarVoto(r, esNuevo ? "Gracias por avisar" : "Ya habías votado");
     } catch (e) {
+      if (e.estado === 409) {          // desde una misma conexión solo se aceptan dos "ya está bien" (supabase.sql)
+        caja.guardar("votos", votados);
+        refrescarVoto(r, "Ya avisaron varios desde tu misma conexión.");
+        return;
+      }
       delete votados[r.id];
       refrescarVoto(r, e.sinRed ? "No hay señal. Intenta más tarde." : "No se pudo votar. Intenta más tarde.");
     }
@@ -1051,7 +978,6 @@
   const ULTIMO_PASO = 5;
   let lugar = null, pin = null, fotoLista = null, paso = 1, ultimoEnviado = null;
 
-  const enLaZona = (lat, lon) => lat >= C.ZONA.sur && lat <= C.ZONA.norte && lon >= C.ZONA.oeste && lon <= C.ZONA.este;
   const calleEscrita = () => campos.calle.value.trim().replace(/\s+/g, " ");
 
   function mostrarError(campo, texto) {
@@ -1131,26 +1057,21 @@
     if (mapa) mapa.invalidateSize({ animate: false });
   }
 
-  /* La ventana sirve para dos cosas: reportar una calle y dibujar un canal (parte 10).
-     Los celulares viejos no conocen <dialog>: ahí se muestra igual, solo con los estilos. */
-  let ventanaAbierta = null, quienAbrio = null, alCerrar = null;
-  const abierta = () => ventanaAbierta === ventana;
-  function mostrarVentana(cual, sitioDelMapa, evento) {
+  // Los celulares viejos no conocen <dialog>: ahí se muestra igual, solo con los estilos
+  let seVe = false, quienAbrio = null, alCerrar = null;
+  const abierta = () => seVe;
+  function abrirVentana(evento) {
+    if (seVe) return;
+    if (paso === "fin") paso = 1;
+    decir("mensaje-reporte");
     quienAbrio = evento.currentTarget;
-    ventanaAbierta = cual;
+    seVe = true;
     $("ficha-lugar").hidden = true;
-    mudarMapa(sitioDelMapa);
-    if (cual.showModal) cual.showModal(); else cual.setAttribute("open", "");
+    mudarMapa($("mapa-reportar"));
+    if (ventana.showModal) ventana.showModal(); else ventana.setAttribute("open", "");
     // El botón "atrás" del celular cierra la ventana en lugar de salir de la página
     history.scrollRestoration = "manual";
     history.pushState({ reportando: true }, "");
-  }
-
-  function abrirVentana(evento) {
-    if (ventanaAbierta) return;
-    if (paso === "fin") paso = 1;
-    decir("mensaje-reporte");
-    mostrarVentana(ventana, $("mapa-reportar"), evento);
     irAPaso(paso === 1 && lugar ? 2 : paso);
     if (!lugar) acercarAlPueblo(); else centrarPin();
     actualizarFlotante();
@@ -1158,18 +1079,16 @@
 
   // Se cierra con la equis, con Escape o con el botón "atrás" del celular. Lo escrito no se pierde.
   function cerrarVentana(despues) {
-    if (!ventanaAbierta) return;
+    if (!seVe) return;
     alCerrar = despues || null;
     if (history.state && history.state.reportando) history.back(); else terminarDeCerrar();     // sigue en "popstate"
   }
   function terminarDeCerrar() {
-    if (!ventanaAbierta) return;
-    const cual = ventanaAbierta;
-    ventanaAbierta = null;
-    if (cual.close) cual.close(); else cual.removeAttribute("open");
+    if (!seVe) return;
+    seVe = false;
+    if (ventana.close) ventana.close(); else ventana.removeAttribute("open");
     history.scrollRestoration = "auto";
-    if (cual === ventana && paso === "fin") { paso = 1; decir("mensaje-reporte"); }
-    if (cual === ventanaCanal) dejarDeDibujar();
+    if (paso === "fin") { paso = 1; decir("mensaje-reporte"); }
     mudarMapa($("mapa-casa"));
     if (lugar) mostrarFichaLugar();
     pintarGuia();
@@ -1183,13 +1102,11 @@
   // de seguir. El navegador no lo hace solo, y en el iPhone ni siquiera hay cómo pedírselo.
   const loQueSeVe = window.visualViewport;
   function ajustarAlTeclado() {
-    for (const cual of [ventana, ventanaCanal]) {
-      const conTeclado = cual === ventanaAbierta && loQueSeVe.scale < 1.1 && document.documentElement.clientHeight - loQueSeVe.height > 120;
-      cual.classList.toggle("con-teclado", conTeclado);
-      cual.style.top = conTeclado ? loQueSeVe.offsetTop + "px" : "";
-      cual.style.height = conTeclado ? loQueSeVe.height + "px" : "";
-      if (conTeclado && cual.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest" });
-    }
+    const conTeclado = seVe && loQueSeVe.scale < 1.1 && document.documentElement.clientHeight - loQueSeVe.height > 120;
+    ventana.classList.toggle("con-teclado", conTeclado);
+    ventana.style.top = conTeclado ? loQueSeVe.offsetTop + "px" : "";
+    ventana.style.height = conTeclado ? loQueSeVe.height + "px" : "";
+    if (conTeclado && ventana.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest" });
   }
 
   // Después de enviar: el mapa se acerca al reporte nuevo y lo abre
@@ -1277,10 +1194,8 @@
   // que la persona lo hace por primera vez en este celular: después ya sabe.
   function pintarGuia() {
     if (lugar) caja.guardar("ya_toco", true);
-    if (puntos.length) { caja.guardar("ya_dibujo", true); caja.guardar("ya_toco", true); }
-    $("guia-texto").textContent = dibujando() ? "Toca donde empieza" : "Toca cualquier calle";
-    $("guia").classList.toggle("sin-dedo", !!caja.leer(dibujando() ? "ya_dibujo" : "ya_toco"));
-    $("guia").hidden = !mapa || (dibujando() ? puntos.length > 0 || pasoCanal !== 1 : !!lugar || llegoAUnPunto || (abierta() && paso !== 1));
+    $("guia").classList.toggle("sin-dedo", !!caja.leer("ya_toco"));
+    $("guia").hidden = !mapa || !!lugar || llegoAUnPunto || (abierta() && paso !== 1);
   }
 
   /* ----- Calles cercanas al punto marcado, para no tener que escribir -----
@@ -1321,16 +1236,6 @@
   }
   function marcarCercana() {
     for (const el of $("cercanas-lista").children) el.setAttribute("aria-pressed", String(el.textContent === calleEscrita()));
-  }
-
-  // Pide la ubicación al celular. Llama a "listo" con ella, o a "fallo" con el motivo.
-  function pedirUbicacion(boton, listo, fallo) {
-    if (!navigator.geolocation) { fallo("Tu celular no puede dar la ubicación."); return; }
-    boton.disabled = true;
-    navigator.geolocation.getCurrentPosition(
-      (p) => { boton.disabled = false; listo(p.coords.latitude, p.coords.longitude); },
-      (e) => { boton.disabled = false; fallo(e.code === 1 ? "No diste permiso para usar tu ubicación." : "No pudimos encontrar tu ubicación."); },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
   }
 
   function usarMiUbicacion() {
@@ -1413,194 +1318,7 @@
     return "No se pudo enviar. Revisa los datos e intenta otra vez.";
   }
 
-  /* ========== 10. DIBUJAR UN CANAL QUE FALTA EN EL MAPA ========== */
-  /*
-    OpenStreetMap no tiene todos los canales ni las quebradas. Aquí cualquiera dibuja el que falta:
-    toca el mapa por donde pasa el agua, dice qué es y lo envía. Lo ven todos cuando un moderador lo
-    aprueba en el panel. Mientras tanto, solo lo ve quien lo dibujó.
-  */
-
-  const formularioCanal = $("canal"), ventanaCanal = $("canal-ventana"), camposCanal = formularioCanal.elements;
-  const MAXIMO_PUNTOS = 100;          // lo mismo que acepta la base (supabase.sql)
-  const LARGO_MINIMO = 15;            // metros
-  const dibujando = () => ventanaAbierta === ventanaCanal;
-  let puntos = caja.leer("canal_a_medias");                    // lo que quedó a medio dibujar
-  if (!puntosValidos(puntos)) puntos = [];
-  let trazo = null, pasoCanal = 1, idCanal = null, ultimoCanal = null;
-
-  // Los que se dibujaron en este celular. Si pasa un mes y nadie lo aprobó, se deja de mostrar.
-  const misCanales = () => (caja.leer("mis_canales") || []).filter((c) => TIPO_DE_CAUCE[c.tipo] && lineaValida(c.puntos) && (!conSupabase || Date.now() - c.cuando < 30 * 24 * 3600 * 1000));
-
-  function abrirCanal(evento) {
-    if (ventanaAbierta) return;
-    if (pasoCanal === "fin") pasoCanal = 1;
-    decir("mensaje-canal");
-    mostrarVentana(ventanaCanal, $("mapa-canal"), evento);
-    if (mapa) prepararMapaParaDibujar();
-    irAPasoCanal(pasoCanal);
-    actualizarFlotante();
-  }
-
-  function prepararMapaParaDibujar() {
-    mapa.closePopup();
-    $("lienzo").classList.add("dibujando");                  // los ríos y reportes no responden: cada toque es un punto
-    mapa.doubleClickZoom.disable();                          // dos toques rápidos son dos puntos, no un acercamiento
-    if (!mapa.hasLayer(capas.rios)) document.querySelector('[data-capa="rios"]').click();        // para no dibujar uno que ya está
-    if (puntos.length > 1) encuadrarTrazo();
-    else if (mapa.getZoom() < CERCA) { const c = mapa.getCenter(); llevarMapa(c.lat, c.lng, CERCA); }
-    pintarTrazo();
-  }
-  function dejarDeDibujar() {
-    if (pasoCanal === "fin") { pasoCanal = 1; decir("mensaje-canal"); }
-    if (trazo) { trazo.remove(); trazo = null; }
-    $("lienzo").classList.remove("dibujando");
-    if (mapa) mapa.doubleClickZoom.enable();
-  }
-
-  // Lo que pasó al enviar. En un celular chico queda abajo: se baja hasta donde se lea.
-  function decirCanal(tipoMensaje, texto) {
-    decir("mensaje-canal", tipoMensaje, texto);
-    if (texto) $("mensaje-canal").scrollIntoView({ block: "nearest" });
-  }
-  function errorCanal(texto) {
-    $("error-canal").textContent = texto || "";
-    $("error-canal").hidden = !texto;
-  }
-
-  function ponerPunto(lat, lon) {
-    if (pasoCanal !== 1) return;
-    if (!enLaZona(lat, lon)) { errorCanal("Ese punto está fuera de la zona de Puerto López."); return; }
-    if (puntos.length >= MAXIMO_PUNTOS) { errorCanal("Ya son muchos puntos. Envía este dibujo y sigue con otro."); return; }
-    const nuevo = [+lat.toFixed(5), +lon.toFixed(5)], ultimo = puntos[puntos.length - 1];
-    if (ultimo && largoDe([ultimo, nuevo]) < 2) return;      // tocó dos veces lo mismo
-    errorCanal();
-    puntos.push(nuevo);
-    pintarTrazo();
-    if (mapa) {                                              // si llegó al borde, el mapa se corre para seguir
-      const { x, y } = mapa.getSize();
-      mapa.panInside(nuevo, { paddingTopLeft: [x * .2, y * .2], paddingBottomRight: [x * .2, Math.min(100, y * .35)] });
-    }
-  }
-  function borrarPuntos(cuantos) {
-    puntos.splice(-cuantos);
-    errorCanal();
-    pintarTrazo();
-  }
-
-  // Lo que falta en cada paso, o null
-  function faltaEnCanal(n) {
-    if (n === 1 && puntos.length < 2) return "Toca el mapa por donde pasa el agua: al menos dos puntos.";
-    if (n === 1 && largoDe(puntos) < LARGO_MINIMO) return "El dibujo es muy corto. Sigue hasta donde termina.";
-    if (n === 2 && !camposCanal.tipo.value) return "Elige qué es.";
-    return null;
-  }
-
-  function pintarTrazo() {
-    caja.guardar("canal_a_medias", puntos);
-    $("canal-texto").textContent = !puntos.length ? "Toca el mapa donde empieza el canal."
-      : puntos.length === 1 ? "Ahora toca por donde sigue, punto por punto."
-      : "Van " + largoEnPalabras(puntos) + ". Sigue tocando hasta donde termina.";
-    $("canal-botones").hidden = !puntos.length || pasoCanal !== 1;
-    formularioCanal.classList.toggle("falta", !!faltaEnCanal(pasoCanal));
-    pintarGuia();
-    if (!mapa || !dibujando()) return;
-    const L = window.L;
-    if (trazo) trazo.remove();
-    trazo = L.featureGroup([
-      L.polyline(puntos, { color: "#fff", weight: 11, interactive: false }),
-      L.polyline(puntos, { color: "#ff6b4a", weight: 6, interactive: false, className: "trazo-linea" }),
-      ...puntos.map((p, i) => L.circleMarker(p, {
-        radius: i === puntos.length - 1 ? 10 : 6, color: i === puntos.length - 1 ? "#fff" : "#ff6b4a", weight: 3,
-        fillColor: i === puntos.length - 1 ? "#ff6b4a" : "#fff", fillOpacity: 1, interactive: false, className: "trazo-punto"
-      }))
-    ]).addTo(mapa);
-  }
-  function encuadrarTrazo() {
-    if (puntos.length) mapa.fitBounds(window.L.latLngBounds(puntos).pad(.25), { maxZoom: 17, animate: false });
-  }
-
-  // n es 1, 2 o "fin"
-  function irAPasoCanal(n) {
-    const fin = n === "fin";
-    formularioCanal.classList.toggle("hacia-atras", n < pasoCanal);
-    pasoCanal = n;
-    formularioCanal.dataset.paso = n;
-    for (const el of formularioCanal.querySelectorAll(".paso")) el.hidden = Number(el.dataset.paso) !== n;
-    $("canal-final").hidden = $("ver-canal").hidden = !fin;
-    $("canal-siguiente").hidden = n !== 1;
-    $("enviar-canal").hidden = n !== 2;
-    $("canal-atras").disabled = n !== 2;
-    $("canal-cual").textContent = fin ? "Listo" : "Paso " + n + " de 2";
-    [...$("canal-avance").children].forEach((el, i) => el.classList.toggle("hecho", fin || i < n));
-    errorCanal();
-    if (!fin) pintarTrazo();
-    if (fin) $("ver-canal").focus(); else formularioCanal.querySelector(".paso:not([hidden]) .paso-titulo").focus({ preventScroll: true });
-  }
-  function canalSiguiente() {
-    const falta = faltaEnCanal(1);
-    if (falta) errorCanal(falta); else irAPasoCanal(2);
-  }
-
-  function puntoDondeEstoy() {
-    errorCanal();
-    pedirUbicacion($("canal-ubicacion"), (lat, lon) => {
-      if (!enLaZona(lat, lon)) { ponerPunto(lat, lon); return; }
-      if (mapa) llevarMapa(lat, lon, Math.max(mapa.getZoom(), CERCA + 1));
-      ponerPunto(lat, lon);
-    }, (motivo) => errorCanal(motivo + " Toca el mapa."));
-  }
-
-  async function enviarCanal(evento) {
-    evento.preventDefault();
-    if (pasoCanal === "fin") return;
-    if (pasoCanal === 1) { canalSiguiente(); return; }
-    if (faltaEnCanal(1)) { irAPasoCanal(1); errorCanal(faltaEnCanal(1)); return; }
-    if (faltaEnCanal(2)) { decirCanal("mal", faltaEnCanal(2)); camposCanal.tipo[0].focus(); return; }
-    const nombre = camposCanal.nombre.value.trim().replace(/\s+/g, " ");
-    if (nombre.length === 1) { decirCanal("mal", "Escribe el nombre completo, o déjalo vacío."); camposCanal.nombre.focus(); return; }
-
-    // El número es el mismo aunque se intente varias veces: así no se duplica
-    idCanal = idCanal || idNuevo();
-    const cauce = { id: idCanal, tipo: camposCanal.tipo.value, nombre: nombre || null, puntos };
-    const terminar = () => {
-      if (!camposCanal.sitio.value) caja.guardar("mis_canales", [...misCanales(), { ...cauce, cuando: Date.now() }].slice(-20));
-      ultimoCanal = cauce;
-      puntos = []; idCanal = null;
-      caja.guardar("canal_a_medias", puntos);
-      formularioCanal.reset();
-      irAPasoCanal("fin");
-      decirCanal("bien", conSupabase ? "Gracias. Un moderador lo va a revisar. Cuando lo apruebe, lo verán todos." : "Listo. Tu dibujo ya está en el mapa de este celular.");
-      pintarRios();
-    };
-    if (camposCanal.sitio.value) { terminar(); return; }     // el campo trampa: lo llenó un programa
-    const faltan = faltanSegundos("ultimo_canal");
-    if (faltan) { decirCanal("mal", "Espera " + faltan + " segundos para enviar otro dibujo."); return; }
-
-    const boton = $("enviar-canal");
-    boton.disabled = true;
-    decirCanal("espera", "Enviando…");
-    try {
-      await almacen.dibujar(cauce);
-      caja.guardar("ultimo_canal", Date.now());
-      terminar();
-    } catch (e) {
-      decirCanal("mal", porQueFallo(e) + (esPasajero(e) ? " Tu dibujo no se borró: intenta otra vez en unos minutos." : ""));
-    } finally {
-      boton.disabled = false;
-    }
-  }
-
-  function verCanal() {
-    cerrarVentana(() => {
-      $("mapa-casa").scrollIntoView({ block: "center" });
-      if (!mapa) return;
-      mapa.fitBounds(window.L.latLngBounds(ultimoCanal.puntos).pad(.3), { maxZoom: 17, animate: false });
-      const toque = toquesDeCauces.get(ultimoCanal.id);
-      if (toque) toque.openPopup();                          // dice que falta que lo aprueben
-    });
-  }
-
-  /* ========== 11. FOTOS ========== */
+  /* ========== 10. FOTOS ========== */
 
   const PESO_MAXIMO = 480000;         // la base de datos acepta hasta 512000
 
@@ -1663,7 +1381,7 @@
     mostrarError("foto");
   }
 
-  /* ========== 12. REPORTES QUE ESPERAN SEÑAL ========== */
+  /* ========== 11. REPORTES QUE ESPERAN SEÑAL ========== */
 
   /*
     Se guardan en IndexedDB, un almacén del navegador donde sí caben las fotos.
@@ -1740,7 +1458,7 @@
     ].filter(Boolean).join(" "), rechazados.length || vencidos.length ? "mal" : "bien");
   }
 
-  /* ========== 13. EMERGENCIA ========== */
+  /* ========== 12. EMERGENCIA ========== */
 
   // Los albergues salen siempre de datos.json, porque son datos verificados
   const albergues = () => ((manual().emergencia || {}).albergues || []).filter((a) => a && a.nombre);
@@ -1787,7 +1505,7 @@
           : estado.hayReportes === false ? "No pudimos cargar los reportes. Pregunta antes de salir." : "Buscando reportes…")]));
   }
 
-  /* ========== 14. SERVICIOS Y TURISMO ========== */
+  /* ========== 13. SERVICIOS Y TURISMO ========== */
 
   // "8:00" → "08:00". Si no parece una hora, devuelve null.
   const arreglarHora = (t) => (/^(([01]?\d|2[0-3]):[0-5]\d|24:00)$/.test(t || "") ? t.padStart(5, "0") : null);
@@ -1860,7 +1578,7 @@
   const dibujoDelLugar = (titulo) => (/ballena/.test(titulo) ? "ballena" : /isla/.test(titulo) ? "isla"
     : /playa|frailes/.test(titulo) ? "playa" : /mar|bote|pesca/.test(titulo) ? "bote" : "lugar");
 
-  /* ========== 15. DIRECTORIO ========== */
+  /* ========== 14. DIRECTORIO ========== */
 
   const CATEGORIAS = ["Mototaxi", "Pescado y mariscos", "Gasfitero", "Electricista", "Tienda", "Restaurante", "Hospedaje", "Tours", "Otro"];
   const DIBUJO_CATEGORIA = { Mototaxi: "mototaxi", "Pescado y mariscos": "pescado", Gasfitero: "llave", Electricista: "luz", Tienda: "tienda", Restaurante: "restaurante", Hospedaje: "cama", Tours: "bote" };
@@ -1943,7 +1661,7 @@
     }
   }
 
-  /* ========== 16. COMPARTIR POR WHATSAPP ========== */
+  /* ========== 15. COMPARTIR POR WHATSAPP ========== */
 
   // Aquí sí van emojis: es un mensaje de WhatsApp, no la página
   function textoParaCompartir() {
@@ -1967,7 +1685,7 @@
     $("compartir").href = "https://wa.me/?text=" + encodeURIComponent(textoParaCompartir());
   }
 
-  /* ========== 17. ALERTAS EN ESTE CELULAR ========== */
+  /* ========== 16. ALERTAS EN ESTE CELULAR ========== */
   /*
     Quien activa las alertas queda anotado en la tabla push_suscripciones. Las envía
     scripts/alertas.mjs desde GitHub y las muestra sw.js, aunque la página esté cerrada.
@@ -2097,13 +1815,13 @@
       pintarEmergencia();
       irAlDestino();
     }
-    await (Date.now() - ultimaVez < 20000 ? cargaEnCurso : actualizar());
+    await (Date.now() - PARTES[0].ultima < 20000 ? cargaEnCurso : actualizar());
     irAlDestino();
     destino = null;
     if (alerta.tag === "emergencia" && emergencia().activa !== true) avisar("Esa emergencia ya no está activa.", "bien");
   }
 
-  /* ========== 18. ARRANQUE ========== */
+  /* ========== 17. ARRANQUE ========== */
 
   // Quien llega desde una alerta trae "#mar", "#clima" o "#emergencia". Los datos tardan
   // un poco y empujan la página hacia abajo: cuando llegan, se vuelve a esa sección.
@@ -2145,18 +1863,27 @@
     if (servicios || estado.emergencia) pintarTodo();
   }
 
-  let ultimaVez = 0, cargaEnCurso = null;
-  function actualizar() {
-    ultimaVez = Date.now();
-    enviarPendientes();
-    cargaEnCurso = Promise.all([cargarManual(), cargarTiempo(), cargarEmergencia(), cargarReportes(), cargarNegocios(), cargarCauces()]);
+  // Cada cuántos minutos se pide otra vez cada cosa mientras la página está abierta. Lo urgente,
+  // seguido; lo que casi no cambia, de vez en cuando: así aguanta mucha gente a la vez.
+  const PARTES = [
+    { minutos: 5, cargar: cargarEmergencia },
+    { minutos: 5, cargar: cargarReportes },
+    { minutos: 15, cargar: cargarTiempo },
+    { minutos: 30, cargar: cargarManual },
+    { minutos: 30, cargar: cargarNegocios },
+    { minutos: 30, cargar: cargarCauces }
+  ];
+  let cargaEnCurso = null;
+  function actualizar(soloLoVencido) {
+    const toca = PARTES.filter((p) => soloLoVencido !== true || !(Date.now() - p.ultima < p.minutos * 60000));
+    if (soloLoVencido !== true || hayPendientes) enviarPendientes();
+    if (mapa && estado.tramos && !estado.tramos.length) cargarRios();        // no llegaron: se piden otra vez
+    if (toca.length) cargaEnCurso = Promise.all(toca.map((p) => { p.ultima = Date.now(); return p.cargar(); }));
     return cargaEnCurso;
   }
-  // Cada minuto y al volver a la página: datos nuevos si pasaron 5 minutos, y lo que falte enviar
+  // Cada minuto y al volver a la página: lo que ya le toca, y lo que falte enviar
   function actualizarSiHaceFalta() {
-    if (document.hidden) return;
-    if (Date.now() - ultimaVez > 5 * 60000) actualizar();
-    else if (hayPendientes) enviarPendientes();
+    if (!document.hidden) actualizar(true);
   }
 
   // Prepara sw.js, que guarda la página para abrirla sin señal
@@ -2184,17 +1911,7 @@
   $("paso-atras").addEventListener("click", () => irAPaso(paso - 1));
   $("cerrar-reportar").addEventListener("click", () => cerrarVentana());
   $("ver-en-el-mapa").addEventListener("click", verEnElMapa);
-  for (const cual of [ventana, ventanaCanal]) cual.addEventListener("cancel", (e) => { e.preventDefault(); cerrarVentana(); });      // la tecla Escape
-  $("dibujar-canal").addEventListener("click", abrirCanal);
-  formularioCanal.addEventListener("submit", enviarCanal);
-  formularioCanal.addEventListener("input", () => { if ($("mensaje-canal").dataset.tipo === "mal") decir("mensaje-canal"); formularioCanal.classList.toggle("falta", !!faltaEnCanal(pasoCanal)); });
-  $("canal-siguiente").addEventListener("click", canalSiguiente);
-  $("canal-atras").addEventListener("click", () => irAPasoCanal(1));
-  $("cerrar-canal").addEventListener("click", () => cerrarVentana());
-  $("canal-borrar-ultimo").addEventListener("click", () => borrarPuntos(1));
-  $("canal-borrar-todo").addEventListener("click", (e) => preguntar(e.currentTarget, "¿Todo? Toca otra vez", () => borrarPuntos(puntos.length)));
-  $("canal-ubicacion").addEventListener("click", puntoDondeEstoy);
-  $("ver-canal").addEventListener("click", verCanal);
+  ventana.addEventListener("cancel", (e) => { e.preventDefault(); cerrarVentana(); });      // la tecla Escape
   window.addEventListener("popstate", terminarDeCerrar);
   if (loQueSeVe) for (const cambio of ["resize", "scroll"]) loQueSeVe.addEventListener(cambio, ajustarAlTeclado);
   if (history.state && history.state.reportando) history.replaceState(null, "");            // recargó con la ventana abierta
@@ -2221,12 +1938,25 @@
 
   // El botón flotante se esconde donde estorbaría o donde ya hay otro igual a la vista
   const aLaVista = new Set();
-  function actualizarFlotante() { $("flotante").hidden = aLaVista.size > 0 || !!ventanaAbierta || !$("ficha-lugar").hidden; }
+  function actualizarFlotante() { $("flotante").hidden = aLaVista.size > 0 || seVe || !$("ficha-lugar").hidden; }
   const vigia = new IntersectionObserver((lista) => {
     for (const f of lista) if (f.isIntersecting) aLaVista.add(f.target); else aLaVista.delete(f.target);
     actualizarFlotante();
   });
-  vigia.observe($("portada-reportar"));
+  for (const el of document.querySelectorAll(".portada-reja, .boton-911, .alertas-botones, #telefonos, #inscribir, .pie")) vigia.observe(el);
+  // Sobre el mapa no hace falta: ahí se toca la calle
+  new IntersectionObserver(([f]) => {
+    if (f.isIntersecting) aLaVista.add(f.target); else aLaVista.delete(f.target);
+    actualizarFlotante();
+  }, { rootMargin: "0px 0px -120px" }).observe($("mapa-casa"));
+  // Al bajar leyendo se hace redondo, para no tapar el texto; al subir vuelve a decir qué hace
+  let alturaAntes = window.scrollY;
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY;
+    if (Math.abs(y - alturaAntes) < 12) return;
+    $("flotante").classList.toggle("chico", y > alturaAntes);
+    alturaAntes = y;
+  }, { passive: true });
 
   // Lo que está fuera de la pantalla no se anima: ahorra batería
   const vigiaFuera = new IntersectionObserver((lista) => { for (const f of lista) f.target.classList.toggle("fuera", !f.isIntersecting); }, { rootMargin: "80px" });
@@ -2260,6 +1990,6 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.alerta) alTocarAlerta(e.data.alerta); });
   if (document.readyState === "complete") prepararSinConexion(); else window.addEventListener("load", prepararSinConexion);
   document.addEventListener("visibilitychange", actualizarSiHaceFalta);
-  window.addEventListener("online", actualizar);
+  window.addEventListener("online", () => actualizar());
   setInterval(actualizarSiHaceFalta, 60000);
 })();

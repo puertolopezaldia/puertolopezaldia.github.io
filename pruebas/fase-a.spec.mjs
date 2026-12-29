@@ -65,7 +65,8 @@ test("al tocar una barra se lee su hora, y la tabla tiene lo mismo", async ({ pa
 
 test("los ríos se dibujan y la nota dice cuántos tramos hay", async ({ page, abrir }) => {
   await abrir();
-  await expect(page.locator("#nota-rios")).toHaveText("5 tramos de ríos y quebradas en el mapa.");
+  await expect(page.locator("#nota-rios")).toHaveText("5 tramos de ríos, quebradas y canales en el mapa.");
+  await expect(page.getByRole("link", { name: "openstreetmap.org" })).toHaveAttribute("href", /openstreetmap\.org/);
   await expect(page.locator("#lienzo path.rio-toque")).toHaveCount(5);
   await expect(page.locator("#lienzo path[stroke='#1f8fd6']:not(.rio-toque)")).toHaveCount(5);
   await expect(page.locator("#lienzo path[stroke-dasharray]")).toHaveCount(2);           // los canales, punteados
@@ -82,23 +83,29 @@ test("los ríos se dibujan y la nota dice cuántos tramos hay", async ({ page, a
   await expect(page.locator("#lienzo .letra-a")).toHaveCount(0);
 });
 
-test("los ríos se piden una sola vez por semana", async ({ page, abrir }) => {
+test("los ríos salen de la misma página: nunca se le piden a Overpass", async ({ page, abrir }) => {
   const s = await abrir();
   await expect(page.locator("#nota-rios")).toContainText("5 tramos");
-  await page.reload();
-  await expect(page.locator("#nota-rios")).toHaveText("5 tramos de ríos y quebradas en el mapa.");
   expect(s.pedidos.filter((p) => p === "rios")).toHaveLength(1);
-  // A los 8 días vuelve a pedirlos; si falla, sirve lo guardado
-  s.cortado = true; s.fallas.add("rios");
-  await page.clock.setFixedTime(new Date("2027-01-02T07:10:00-05:00"));
-  await page.reload();
-  await expect(page.locator("#nota-rios")).toHaveText("5 tramos de ríos y quebradas en el mapa (datos guardados).");
-  expect(s.pedidos.filter((p) => p === "rios")).toHaveLength(2);
+  expect(s.desconocidas).toEqual([]);
+  // El archivo de verdad tiene la forma que espera la página
+  const rios = JSON.parse(fs.readFileSync(path.join(RAIZ, "rios.json"), "utf8"));
+  expect(rios.tramos.length).toBeGreaterThan(10);
+  for (const t of rios.tramos) { expect(["river", "stream", "canal", "drain"]).toContain(t.tipo); expect(t.puntos.length).toBeGreaterThan(1); }
 });
 
-test("si Overpass falla en la primera visita, usa la copia de respaldo", async ({ page, abrir }) => {
-  await abrir({ fallas: ["rios"] });
-  await expect(page.locator("#nota-rios")).toHaveText("27 tramos de ríos y quebradas en el mapa (datos guardados).");
+test("si los ríos no cargan lo dice, y los pide otra vez solo", async ({ page, abrir }) => {
+  const s = await abrir({ fallas: ["rios"] });
+  await expect(page.locator("#nota-rios")).toHaveText("No pudimos cargar los ríos. Intenta más tarde.");
+  s.fallas.delete("rios");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator("#nota-rios")).toHaveText("5 tramos de ríos, quebradas y canales en el mapa.");
+});
+
+test("si el sitio de Leaflet no responde, el mapa sale de nuestra copia", async ({ page, abrir }) => {
+  await abrir({ fallas: ["unpkg"] });
+  await expect(page.locator("#lienzo .leaflet-control-zoom")).toBeVisible();
+  await expect(page.locator("#nota-rios")).toContainText("5 tramos");
 });
 
 test("sin internet y con datos guardados dice la hora de esos datos", async ({ page, abrir }) => {
@@ -162,7 +169,7 @@ test("el navegador nunca responde con su propia copia vieja como si fuera de aho
   await abrir({ supabase });
   await expect(page.locator("#nota-rios")).toContainText("tramos");
   const deAfuera = (await page.evaluate(() => window.pedidos)).filter(([sitio]) => sitio !== "localhost");
-  expect(new Set(deAfuera.map(([sitio]) => sitio))).toEqual(new Set(["api.open-meteo.com", "marine-api.open-meteo.com", "overpass-api.de", "prueba.supabase.co"]));
+  expect(new Set(deAfuera.map(([sitio]) => sitio))).toEqual(new Set(["api.open-meteo.com", "marine-api.open-meteo.com", "prueba.supabase.co"]));
   expect(deAfuera.filter(([, modo]) => modo !== "no-store")).toEqual([]);
 });
 
@@ -372,7 +379,7 @@ test("la carga inicial pesa menos de 250 KB comprimida", async ({}, info) => {
   const pagina = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
   const pedidos = [...pagina.matchAll(/<(?:link|script)[^>]+(?:href|src)="((?!https?:)[^"#]+)"/g)].map((m) => m[1]);
   expect(pedidos).toEqual(expect.arrayContaining(["css/estilos.css", "js/config.js", "js/niveles.js", "js/ayudas.js", "js/app.js"]));
-  const archivos = [...new Set(["index.html", ...pedidos, "datos.json", "fuentes/figtree.woff2",
+  const archivos = [...new Set(["index.html", ...pedidos, "datos.json", "rios.json", "calles.json", "fuentes/figtree.woff2",
     "pruebas/node_modules/leaflet/dist/leaflet.js", "pruebas/node_modules/leaflet/dist/leaflet.css"])];
   const pesos = archivos.map((a) => [a.split("/").pop(), /\.(png|woff2)$/.test(a) ? fs.statSync(path.join(RAIZ, a)).size : zlib.gzipSync(fs.readFileSync(path.join(RAIZ, a))).length]);
   const total = pesos.reduce((s, [, p]) => s + p, 0);

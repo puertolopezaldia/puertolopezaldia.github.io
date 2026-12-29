@@ -8,13 +8,13 @@ const filas = (page) => page.locator("#reportes-lista .reporte");
 const marcas = (page) => page.locator("path.marca-reporte");
 const listo = (page) => expect(page.locator("#nota-rios")).toContainText("tramos");
 
-const abrirDesdeArriba = (page) => page.getByRole("button", { name: "Reportar una calle" }).click();
+const abrirDesdeArriba = (page) => page.locator("#portada-reportar").click();
 
 test("demostración: un reporte con foto de 2400 px aparece en la lista y en el mapa", async ({ page, abrir }) => {
   const foto = conDatosOcultos(await crearFoto(page, 2400, 1800, 0.35));
   await abrir(); await listo(page);
   await expect(page.locator("#aviso-demo")).toContainText("Modo de demostración");
-  await expect(page.locator("#reportes-lista")).toHaveText("No hay calles reportadas en los últimos 7 días.");
+  await expect(page.locator("#reportes-lista")).toContainText("No hay calles reportadas en los últimos 7 días.");
   await llenar(page, { foto, detalle: "Agua hasta la rodilla (de prueba)." });
   await enviar(page);
   await expect(mensaje(page)).toHaveText("Gracias. Tu reporte ya está en el mapa.");
@@ -155,7 +155,7 @@ test("se vota desde la ventana del mapa y un reporte con 3 'ya está bien' de m�
   await expect(page.locator(".pin")).toHaveCount(0);     // ni marcaría un lugar para reportar
   await expect(page.locator("#ficha-lugar")).toBeHidden();
   await page.reload();
-  await expect(page.locator("#reportes-lista")).toHaveText("No hay calles reportadas en los últimos 7 días.");
+  await expect(page.locator("#reportes-lista")).toContainText("No hay calles reportadas en los últimos 7 días.");
   await expect(marcas(page)).toHaveCount(0);
 });
 
@@ -384,9 +384,19 @@ test("el botón flotante abre el formulario con el mapa y no estorba donde ya ha
   const flotante = page.locator("#flotante");
   await expect(page.locator("#portada-reportar")).toBeInViewport();
   await expect(flotante).toBeHidden();                    // arriba ya está "Reportar una calle"
-  await page.locator("#servicios").scrollIntoViewIfNeeded();
+  const ir = (donde) => page.evaluate((d) => { const e = document.querySelector(d); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 80, behavior: "instant" }); }, donde);
+  await ir("#mapa-casa"); await expect(flotante).toBeHidden();              // sobre el mapa se toca la calle
+  await ir("#telefonos"); await expect(flotante).toBeHidden();              // nunca tapa "Llamar al 911"
+  await page.evaluate(() => window.scrollTo({ top: 1e6, behavior: "instant" })); await expect(flotante).toBeHidden();
+  await ir("#mar");
   await expect(flotante).toBeVisible();
   await expect(flotante).toHaveText("Reportar calle");
+  // Al bajar queda redondo; al subir vuelve a decir qué hace. El nombre no se pierde nunca
+  await page.evaluate(() => window.scrollBy({ top: 200, behavior: "instant" }));
+  await expect.poll(async () => (await flotante.boundingBox()).width).toBeLessThan(75);
+  await expect(page.getByRole("button", { name: "Reportar calle" })).toBeVisible();
+  await page.evaluate(() => window.scrollBy({ top: -60, behavior: "instant" }));
+  await expect.poll(async () => (await flotante.boundingBox()).width).toBeGreaterThan(150);
   await flotante.click();
   await pasoActual(page, 1);
   await expect(page.locator("#lienzo")).toBeInViewport({ ratio: 0.95 });

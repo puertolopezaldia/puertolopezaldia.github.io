@@ -1,122 +1,104 @@
 {
- "version": 0.6,
- "generator": "Datos de prueba",
- "elements": [
+ "fuente": "De prueba, con la forma de los datos de OpenStreetMap",
+ "fecha": "2026-12-23",
+ "tramos": [
   {
-   "type": "way",
-   "id": 1,
-   "geometry": [
-    {
-     "lat": -1.548,
-     "lon": -80.77
-    },
-    {
-     "lat": -1.551,
-     "lon": -80.785
-    },
-    {
-     "lat": -1.554,
-     "lon": -80.798
-    },
-    {
-     "lat": -1.556,
-     "lon": -80.81
-    },
-    {
-     "lat": -1.558,
-     "lon": -80.8145
-    }
-   ],
-   "tags": {
-    "waterway": "river",
-    "name": "Río de prueba"
-   }
+   "tipo": "river",
+   "nombre": "Río de prueba",
+   "puntos": [
+    [
+     -1.548,
+     -80.77
+    ],
+    [
+     -1.551,
+     -80.785
+    ],
+    [
+     -1.554,
+     -80.798
+    ],
+    [
+     -1.556,
+     -80.81
+    ],
+    [
+     -1.558,
+     -80.8145
+    ]
+   ]
   },
   {
-   "type": "way",
-   "id": 2,
-   "geometry": [
-    {
-     "lat": -1.575,
-     "lon": -80.785
-    },
-    {
-     "lat": -1.572,
-     "lon": -80.797
-    },
-    {
-     "lat": -1.568,
-     "lon": -80.806
-    },
-    {
-     "lat": -1.5655,
-     "lon": -80.812
-    }
-   ],
-   "tags": {
-    "waterway": "stream",
-    "name": "Quebrada de prueba"
-   }
+   "tipo": "stream",
+   "nombre": "Quebrada de prueba",
+   "puntos": [
+    [
+     -1.575,
+     -80.785
+    ],
+    [
+     -1.572,
+     -80.797
+    ],
+    [
+     -1.568,
+     -80.806
+    ],
+    [
+     -1.5655,
+     -80.812
+    ]
+   ]
   },
   {
-   "type": "way",
-   "id": 3,
-   "geometry": [
-    {
-     "lat": -1.54,
-     "lon": -80.79
-    },
-    {
-     "lat": -1.545,
-     "lon": -80.795
-    },
-    {
-     "lat": -1.5505,
-     "lon": -80.796
-    }
-   ],
-   "tags": {
-    "waterway": "stream"
-   }
+   "tipo": "stream",
+   "nombre": "",
+   "puntos": [
+    [
+     -1.54,
+     -80.79
+    ],
+    [
+     -1.545,
+     -80.795
+    ],
+    [
+     -1.5505,
+     -80.796
+    ]
+   ]
   },
   {
-   "type": "way",
-   "id": 4,
-   "geometry": [
-    {
-     "lat": -1.562,
-     "lon": -80.8
-    },
-    {
-     "lat": -1.5615,
-     "lon": -80.807
-    },
-    {
-     "lat": -1.56,
-     "lon": -80.812
-    }
-   ],
-   "tags": {
-    "waterway": "canal",
-    "name": "Canal de prueba"
-   }
+   "tipo": "canal",
+   "nombre": "Canal de prueba",
+   "puntos": [
+    [
+     -1.562,
+     -80.8
+    ],
+    [
+     -1.5615,
+     -80.807
+    ],
+    [
+     -1.56,
+     -80.812
+    ]
+   ]
   },
   {
-   "type": "way",
-   "id": 5,
-   "geometry": [
-    {
-     "lat": -1.566,
-     "lon": -80.803
-    },
-    {
-     "lat": -1.564,
-     "lon": -80.808
-    }
-   ],
-   "tags": {
-    "waterway": "drain"
-   }
+   "tipo": "drain",
+   "nombre": "",
+   "puntos": [
+    [
+     -1.566,
+     -80.803
+    ],
+    [
+     -1.564,
+     -80.808
+    ]
+   ]
   }
  ]
 }

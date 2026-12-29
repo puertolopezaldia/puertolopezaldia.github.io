@@ -67,7 +67,7 @@ test("el mapa se acerca solo para que se vean las calles, y propone el nombre de
   const metros = (a, b) => Math.hypot((a.lat - b.lat) * 110574, (a.lon - b.lon) * 111280);
   const porMetros = (linea) => linea.slice(1).flatMap(([lat, lon], i) => Array.from({ length: 41 }, (_, k) => ({ lat: linea[i][0] + (lat - linea[i][0]) * k / 40, lon: linea[i][1] + (lon - linea[i][1]) * k / 40 })));
   const calles = CALLES.map((c) => ({ nombre: c.nombre, puntos: c.tramos.flatMap(porMetros) }));
-  const rios = leerJSON("rios.json").elements.flatMap((r) => porMetros(r.geometry.map((p) => [p.lat, p.lon])));
+  const rios = leerJSON("rios.json").tramos.flatMap((r) => porMetros(r.puntos));
   const elegido = calles.flatMap((c) => c.puntos.map((p) => ({ nombre: c.nombre, ...p, ...enElMapa(p, 15, caja) })))
     .filter((p) => p.x > 60 && p.x < caja.width - 40 && p.y > 70 && p.y < caja.height - 40)
     .find((p) => rios.every((r) => metros(p, r) > 60) && calles.every((c) => c.nombre === p.nombre || c.puntos.every((q) => metros(p, q) > 25)));
@@ -90,8 +90,8 @@ test("al tocar un río sale su nombre, y ahí mismo se puede reportar", async ({
   await page.evaluate(() => document.querySelector("#lienzo").scrollIntoView({ block: "center", behavior: "instant" }));
   await expect.poll(() => acercamiento(page)).toBe(15);
   await page.waitForTimeout(400);
-  const caja = await mapa(page).boundingBox(), rio = leerJSON("rios.json").elements.find((e) => e.tags.name === "Río de prueba");
-  const [a, b] = rio.geometry.slice(-2), medio = { lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 }, donde = enElMapa(medio, 15, caja);
+  const caja = await mapa(page).boundingBox(), rio = leerJSON("rios.json").tramos.find((t) => t.nombre === "Río de prueba");
+  const [a, b] = rio.puntos.slice(-2), medio = { lat: (a[0] + b[0]) / 2, lon: (a[1] + b[1]) / 2 }, donde = enElMapa(medio, 15, caja);
   await mapa(page).click({ position: donde });
   await expect(page.locator(".ventana")).toContainText("Río de prueba");
   await expect(page.locator(".pin")).toHaveCount(0);
@@ -206,7 +206,7 @@ test("si el mapa no carga, todavía se puede reportar con la ubicación", async 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -1.5602, longitude: -80.8101 });
   await abrir({ fallas: ["leaflet"] });
-  await page.getByRole("button", { name: "Reportar una calle" }).click();
+  await page.locator("#portada-reportar").click();
   await expect(mapa(page)).toContainText("No pudimos cargar el mapa. Revisa tu señal.");
   await expect(page.locator("#guia")).toBeHidden();
   await page.getByRole("button", { name: "Usar mi ubicación" }).click();

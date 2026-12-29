@@ -56,7 +56,7 @@ window.Figuras = (function () {
       regla, fondo, agua, espuma,
       trazo("path", { class: "fig-suelo", d: "M0 " + PISO + "h96c16 0 26 6 44 32H0z" }),
       persona, peligro, letraPeligro,
-      trazo("text", { class: "fig-letra", x: 6, y: ALTO - 9 }, "Persona de 1,65\u00a0m"));
+      trazo("text", { class: "fig-letra fig-letra-suelo", x: 6, y: ALTO - 9 }, "Persona de 1,65\u00a0m"));
     caja.replaceChildren(frase, dibujo);
     ola = { caja, frase, fondo, agua, espuma, regla, peligro, letraPeligro, persona, altura: null, meta: 0, ritmo: 10, escala: 56, reloj: 0, visible: false, pedido: 0 };
     new IntersectionObserver(([f]) => { ola.visible = f.isIntersecting; moverOla(); }).observe(caja);
@@ -168,8 +168,8 @@ window.Figuras = (function () {
         trazo("svg", { width: 0, height: 0, class: "dibujos" }, trazo("clipPath", { id: "forma-balde" }, trazo("path", { d: "M4 14h52l-7 47H11z" }))),
         lista.map((b) => b.el));
       const marca = (clase, texto, mm) => {
-        const el = crear("span", { class: clase }, texto, crear("br"), milimetros(mm));
-        el.style.left = Math.min(74, (mm / (cuantos * POR_BALDE)) * 100) + "%";
+        const el = crear("span", { class: clase }, texto + " " + milimetros(mm));
+        el.style.left = Math.min(60, (mm / (cuantos * POR_BALDE)) * 100) + "%";
         return el;
       };
       const marcas = crear("div", { class: "baldes-marcas" }, marca("marca-2", "Precaución", d.precaucion), marca("marca-3", "Peligro", d.peligro));

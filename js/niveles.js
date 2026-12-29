@@ -105,6 +105,13 @@ globalThis.Niveles = (function () {
       "&timezone=America%2FGuayaquil&forecast_days=4";
   }
 
+  // Temperatura del mar y marea: van aparte porque son opcionales. Si faltan, lo demás sigue igual.
+  function urlMarExtra(punto) {
+    return "https://marine-api.open-meteo.com/v1/marine" +
+      "?latitude=" + punto.lat + "&longitude=" + punto.lon +
+      "&hourly=sea_level_height_msl,sea_surface_temperature&timezone=America%2FGuayaquil&forecast_days=4";
+  }
+
   // "ahora" es opcional: si no se da, se usa la hora que trae Open-Meteo.
   // La página la pasa cuando muestra datos guardados de hace unas horas.
   function horaDe(datos, ahora) {
@@ -137,7 +144,7 @@ globalThis.Niveles = (function () {
   }
 
   return {
-    UMBRALES, NOMBRE, nivel, indiceAhora, urlClima, urlMar, lluvia, mar,
+    UMBRALES, NOMBRE, nivel, indiceAhora, urlClima, urlMar, urlMarExtra, lluvia, mar,
     // Además de la regla, lo que usan los gráficos y las alertas
     CONSEJO_MAR, completar, umbralesMalos, lluvia24h, redondearOla, redondearLluvia
   };

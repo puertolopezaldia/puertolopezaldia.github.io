@@ -35,7 +35,7 @@ before(async () => {
     const responder = (estado, datos) => { respuesta.writeHead(estado, { "content-type": "application/json" }); respuesta.end(datos === undefined ? "" : typeof datos === "string" ? datos : JSON.stringify(datos)); };
     mundo.sitios.push(sitio);
     if (sitio.endsWith("open-meteo.com")) {
-      const cual = sitio.startsWith("marine") ? "mar" : "clima", falla = mundo.fallas[cual];
+      const cual = !sitio.startsWith("marine") ? "clima" : url.includes("wave_height") ? "mar" : "marExtra", falla = mundo.fallas[cual];
       if (falla && falla.length) { const f = falla.shift(); return f === "corte" ? pedido.socket.destroy() : responder(f, { error: true, reason: "Falla de prueba" }); }
       return responder(200, mundo[cual]);
     }
@@ -70,7 +70,7 @@ after(async () => {
 beforeEach(async () => {
   await supabase.limpiar();
   await supabase.bd.exec("alter table public.push_suscripciones disable trigger limite_push");      // para anotar muchos de golpe
-  mundo = { clima: leer("clima.json"), mar: leer("mar.json"), fallas: {}, sitios: [], telegram: [], push: [], abiertos: 0, aLaVez: 0 };
+  mundo = { clima: leer("clima.json"), mar: leer("mar.json"), marExtra: leer("mar_opcional.json"), fallas: {}, sitios: [], telegram: [], push: [], abiertos: 0, aLaVez: 0 };
 });
 
 /* ---------- Ayudas ---------- */
@@ -300,6 +300,19 @@ test("si falta el pronóstico del mar, lo demás se revisa y el nivel del mar no
 test("un corte breve de Open-Meteo no se nota", async () => {
   mundo.fallas.clima = ["corte"]; mundo.fallas.mar = [503, 429];
   assert.deepEqual([(await ejecutar()).codigo, await niveles()], [0, { mar: 2, lluvia: 3, emergencia: 1 }]);
+});
+
+test("deja en la base una copia del pronóstico, para cuando Open-Meteo no le responda a un celular", async () => {
+  const copia = async () => (await supabase.bd.query("select clave, datos, actualizado > now() - interval '1 minute' as nueva from public.pronostico order by clave")).rows;
+  await supabase.bd.exec("truncate public.pronostico");
+  assert.equal((await ejecutar(["--simular"])).codigo, 0);
+  assert.deepEqual(await copia(), [], "simular no guarda nada");
+  assert.equal((await ejecutar()).codigo, 0);
+  assert.deepEqual((await copia()).map((f) => [f.clave, f.nueva]), [["clima", true], ["mar", true], ["marExtra", true]]);
+  assert.deepEqual((await copia())[1].datos, leer("mar.json"));
+  // La copia no es lo importante: si falta la parte opcional, la revisión termina bien
+  mundo.fallas.marExtra = [500, 500, 500, 500, 500];
+  assert.deepEqual([(await ejecutar()).codigo, (await copia()).length], [0, 3]);
 });
 
 test("si Supabase no responde o rechaza la clave, no avisa a ciegas y lo explica", async () => {

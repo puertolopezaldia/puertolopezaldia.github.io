@@ -53,13 +53,14 @@ export async function crearSupabase() {
     cortado: false,             // true: no hay internet
     cortarSi: null,             // función (pedido) → true si la señal se corta antes de que llegue
     perderRespuesta: null,      // función (pedido) → true si llega, pero se corta antes de la respuesta
+    conexion: "192.0.2.1",      // la dirección de internet del que pide
     desfase: 0,                 // diferencia entre el reloj de la prueba y el de verdad
     tokens: new Map([["token-moderadora", MODERADORA], ["token-vecino", VECINO]]),
 
     // Deja todo vacío para la siguiente prueba
     async limpiar() {
-      await bd.exec("truncate public.reportes, public.votos, public.negocios, public.cauces, public.push_suscripciones, public.estado_alertas restart identity cascade; delete from storage.objects; update public.emergencia set activa = false, titulo = '', mensaje = '';");
-      s.fotos.clear(); s.pedidos.length = 0; s.correos.length = 0; s.fallar = null; s.desfase = 0; s.cortado = false; s.cortarSi = null; s.perderRespuesta = null;
+      await bd.exec("truncate public.reportes, public.votos, public.negocios, public.cauces, public.push_suscripciones, public.estado_alertas, public.pronostico, privado.envios restart identity cascade; delete from storage.objects; update public.emergencia set activa = false, titulo = '', mensaje = '';");
+      s.fotos.clear(); s.pedidos.length = 0; s.correos.length = 0; s.fallar = null; s.desfase = 0; s.cortado = false; s.cortarSi = null; s.perderRespuesta = null; s.conexion = "192.0.2.1";
       s.tokens = new Map([["token-moderadora", MODERADORA], ["token-vecino", VECINO]]);
     },
     // Agrega un reporte de hace unas horas, sin pasar por la página
@@ -100,7 +101,7 @@ export async function crearSupabase() {
 
       try {
         return await bd.transaction(async (tx) => {
-          await tx.query("select set_config('prueba.usuario', $1, true)", [usuario]);
+          await tx.query("select set_config('prueba.usuario', $1, true), set_config('request.headers', $2, true)", [usuario, JSON.stringify({ "cf-connecting-ip": s.conexion })]);
           await tx.exec("set local role " + rol);
           if (ruta.startsWith("/storage/v1/object/fotos")) return s.guardarFoto(tx, metodo, ruta, cabeceras, cuerpo, pedido, json);
           if (ruta.startsWith("/rest/v1/")) return s.consultar(tx, metodo, ruta.slice(9), u.searchParams, pedido, cabeceras, json);

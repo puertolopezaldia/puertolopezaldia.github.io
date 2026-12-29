@@ -5,7 +5,8 @@
 # De paso mantiene despierto a Supabase, que se pausa tras 7 días sin uso.
 #
 # OJO:
-#  - GitHub puede atrasar estas revisiones, o saltarse alguna, cuando está muy ocupado.
+#  - GitHub se salta muchas de estas revisiones. Por eso Supabase también las pide, cada
+#    30 minutos y al activar una emergencia (README.md, paso 4.4).
 #  - GitHub las apaga si el proyecto pasa 60 días sin ningún cambio. Te avisa por correo:
 #    entra a Actions > Alertas y toca "Enable workflow". Con editar datos.json basta
 #    para que la cuenta empiece de nuevo.

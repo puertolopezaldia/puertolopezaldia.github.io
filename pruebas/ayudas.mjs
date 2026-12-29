@@ -27,7 +27,8 @@ const SIN_CLAVES = { SUPABASE_URL: "", SUPABASE_CLAVE: "", VAPID_PUBLICA: "", TE
 /*
   Prepara internet simulado para una página o un contexto.
   opciones:
-    fallas   lista de servicios caídos: "clima", "mar", "marExtra", "rios", "leaflet" (se puede cambiar durante la prueba)
+    fallas   lista de servicios caídos: "clima", "mar", "marExtra", "rios", "unpkg" (el sitio de Leaflet), "leaflet"
+             (ese sitio y también nuestra copia). Se puede cambiar durante la prueba
     manual   objeto que reemplaza a datos.json
     config   valores que se cambian en js/config.js
     supabase el Supabase de mentira (fixture "supabase"); sin él, la página queda en modo de demostración
@@ -54,7 +55,7 @@ export async function simular(destino, pagina, opciones = {}) {
   // Lo que no esté en esta lista se anota y se bloquea. "blob:" es la vista previa de la foto: no sale del celular
   await rutear((url) => url.hostname !== "localhost" && url.protocol !== "blob:", (ruta) => { s.desconocidas.push(ruta.request().url()); return ruta.abort(); });
   await rutear("https://unpkg.com/leaflet@1.9.4/dist/*", (ruta) => {
-    if (s.fallas.has("leaflet")) return ruta.abort("internetdisconnected");
+    if (s.fallas.has("leaflet") || s.fallas.has("unpkg")) return ruta.abort("internetdisconnected");
     const archivo = path.basename(new URL(ruta.request().url()).pathname);
     return ruta.fulfill({ status: 200, path: path.join(AQUI, "node_modules/leaflet/dist", archivo), headers: { ...CORS, "content-type": archivo.endsWith(".css") ? "text/css" : "text/javascript" } });
   });
@@ -66,7 +67,8 @@ export async function simular(destino, pagina, opciones = {}) {
   await rutear("https://api.open-meteo.com/**", servicio("clima", () => s.clima || leer("clima.json")));
   await rutear("https://marine-api.open-meteo.com/**", (ruta) => (ruta.request().url().includes("wave_height")
     ? servicio("mar", () => s.mar || leer("mar.json")) : servicio("marExtra", leer("mar_opcional.json")))(ruta));
-  await rutear("https://overpass-api.de/**", servicio("rios", leer("rios.json")));
+  await rutear("**/PuertoLopez/rios.json", servicio("rios", leer("rios.json")));
+  await rutear("**/PuertoLopez/leaflet/*", (ruta) => (s.fallas.has("leaflet") ? ruta.abort("internetdisconnected") : ruta.fallback()));
   await rutear("**/PuertoLopez/datos.json", (ruta) => (s.fallas.has("manual") ? ruta.abort("internetdisconnected") : responder(ruta, s.manual)));
   const original = fs.readFileSync(path.join(RAIZ, "js/config.js"), "utf8");
   await rutear("**/js/config.js", (ruta) => ruta.fulfill({

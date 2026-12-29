@@ -248,13 +248,23 @@ function leerCarpeta(nombre) {
 async function leerDeInternet(conSupabase) {
   // Si falla el pronóstico se sigue con lo demás: una emergencia se avisa igual
   const pronostico = (nombre, url) => pedir(url).catch((e) => { problema("Open-Meteo (" + nombre + ") " + e.message + "."); return null; });
-  const [clima, mar, emergencia, antes] = await Promise.all([
+  const [clima, mar, marExtra, emergencia, antes] = await Promise.all([
     pronostico("lluvia", N.urlClima(C.CENTRO)),
     pronostico("mar", N.urlMar(C.PUNTO_MAR)),
+    conSupabase ? pedir(N.urlMarExtra(C.PUNTO_MAR)).catch(() => null) : null,        // no se usa para las alertas: es para la copia
     conSupabase ? supabase("emergencia?select=activa,titulo,mensaje&id=eq.1") : null,
     conSupabase ? supabase("estado_alertas?select=clave,nivel") : null
   ]);
-  return { clima, mar, emergencia, antes };
+  return { clima, mar, marExtra, emergencia, antes };
+}
+
+// Deja en Supabase una copia del pronóstico. La página la usa cuando Open-Meteo no le responde a un celular.
+async function guardarCopia(datos) {
+  const actualizado = new Date().toISOString();
+  const filas = ["clima", "mar", "marExtra"].filter((clave) => datos[clave]).map((clave) => ({ clave, datos: datos[clave], actualizado }));
+  if (!filas.length) return;
+  await supabase("pronostico?on_conflict=clave", "POST", filas, "resolution=merge-duplicates,return=minimal")
+    .catch((e) => nota("No se pudo guardar la copia del pronóstico: Supabase " + e.message + "."));
 }
 
 /* ========== LA REVISIÓN ========== */
@@ -306,6 +316,7 @@ async function revisar({ simular, carpeta, prueba }) {
   if (!alertas.length) console.log("Ningún nivel subió: no hay nada que avisar.");
   if (simular) return;
 
+  const copia = guardarCopia(datos);
   const avisado = alertas.length > 0 && await avisar(alertas, canales);
   // Donde no hubo datos, no se toca lo guardado. Y si no se pudo avisar, se deja
   // el nivel de antes: así la próxima revisión lo intenta otra vez.
@@ -314,6 +325,7 @@ async function revisar({ simular, carpeta, prueba }) {
   }));
   await supabase("estado_alertas?on_conflict=clave", "POST", filas, "resolution=merge-duplicates,return=minimal")
     .catch((error) => problema("No se pudo guardar la revisión: Supabase " + error.message + ". El próximo aviso puede salir repetido."));
+  await copia;
   console.log("Niveles de ahora: " + CLAVES.map((c) => c + " " + (N.NOMBRE[ahora[c].nivel] || "sin datos")).join(", ") + ".");
 }
 

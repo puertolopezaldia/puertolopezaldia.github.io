@@ -1,0 +1,2 @@
+# La copia de Leaflet se guarda byte por byte: el navegador comprueba que no haya cambiado
+leaflet/* -text

@@ -52,6 +52,8 @@ for (const automaticos of [false, true]) {
     await anon(reporte({ id: `'${id}'`, ...(foto && { foto: `'${id}.jpg'` }), ...cambios }));
     return id;
   };
+  // La dirección de internet desde la que llegan los pedidos. Vacía: no se sabe
+  const desde = (ip) => bd.query("select set_config('request.headers', $1, false)", [ip ? JSON.stringify({ "cf-connecting-ip": ip }) : ""]);
   // Para que el freno de 30 por minuto no estorbe a las demás pruebas
   const envejecer = () => bd.exec("update public.reportes set creado = creado - interval '2 minutes' where creado > now() - interval '1 minute'");
 
@@ -138,9 +140,50 @@ for (const automaticos of [false, true]) {
     await t.test("máximo 30 reportes por minuto entre todos", async () => {
       await envejecer();
       for (let i = 0; i < 30; i++) await anon(reporte());
-      await assert.rejects(anon(reporte()), (e) => { assert.equal(e.code, "PT429"); assert.match(e.message, /Intenta en un minuto/); return true; });
+      await assert.rejects(anon(reporte()), (e) => { assert.equal(e.code, "PT429"); assert.match(e.message, /Intenta más tarde/); return true; });
       await envejecer();
       await anon(reporte());
+    });
+
+    await t.test("una sola conexión no puede llenar el mapa ni esconder una calle peligrosa", async () => {
+      await envejecer();
+      await desde("200.1.2.3");
+      for (let i = 0; i < 12; i++) await anon(reporte());
+      await falla(anon(reporte()), "PT429");
+      await desde("200.1.2.4");                       // otra conexión sigue pudiendo
+      await anon(reporte());
+      // Diez minutos después puede otra vez, hasta el tope del día
+      await desde("200.1.2.3");
+      const pasan10 = async () => { await bd.exec("update privado.envios set momento = momento - interval '11 minutes'"); await envejecer(); };
+      for (let ronda = 1; ronda < 5; ronda++) { await pasan10(); for (let i = 0; i < 12; i++) await anon(reporte()); }
+      await pasan10();
+      await falla(anon(reporte()), "PT429");
+      // Un reporte mal hecho no gasta un turno, y al día siguiente se borra el rastro
+      await bd.exec("update privado.envios set momento = momento - interval '1 day'");
+      for (let i = 0; i < 3; i++) await anon(reporte());
+      assert.equal((await bd.query("select count(*)::int n from privado.envios where momento < now() - interval '1 day'")).rows[0].n, 0);
+
+      const id = await idNuevo(), votar = (n, tipo = "ya_bien") => anon(`insert into votos (reporte_id, tipo, quien) values ('${id}', '${tipo}', '${huella(n)}')`);
+      await votar(901); await votar(902);
+      await falla(votar(903), "PT409");
+      await falla(votar(902), "PT409");
+      await votar(904, "sigue");                      // avisar que sigue el peligro no se frena
+      await desde("200.1.2.5"); await votar(905); await votar(906);
+      assert.equal((await anon(`select 1 from reportes_visibles where id = '${id}'`)).length, 0, "con tres de diferencia, desde dos conexiones, sí se oculta");
+
+      // Lo que se guarda no dice la dirección, y nadie de afuera lo puede leer
+      const { rows } = await bd.query("select conexion from privado.envios");
+      for (const { conexion } of rows) assert.match(conexion, /^[0-9a-f]{64}$/);
+      for (const quien of [anon, moderadora]) for (const tabla of ["envios", "sal"]) await falla(quien("select * from privado." + tabla), "42501");
+      await falla(anon("select privado.conexion()"), "42501");
+      // En IPv6 cuenta la casa entera, y una dirección que no se entiende no impide reportar
+      const una = async (ip) => { await desde(ip); return (await bd.query("select privado.conexion() c")).rows[0].c; };
+      assert.equal(await una("2800:bf0:1:2::5"), await una("2800:bf0:1:2:ffff::9"));
+      assert.notEqual(await una("2800:bf0:1:2::5"), await una("2800:bf0:1:3::5"));
+      assert.equal(await una("no es una dirección"), null);
+      await anon(reporte());
+      await desde("");
+      await bd.exec("truncate privado.envios");
     });
 
     await t.test("negocios: nadie se aprueba solo; la moderadora aprueba", async () => {
@@ -159,42 +202,73 @@ for (const automaticos of [false, true]) {
       assert.deepEqual(await anon("select nombre, categoria, telefono from negocios where estado = 'aprobado'"), [{ nombre: "Negocio de prueba", categoria: "Tienda", telefono: "0900000000" }]);
     });
 
-    await t.test("canales: cualquiera dibuja, y solo se ven los que aprueba la moderadora", async () => {
-      const dibujar = (puntos, { tipo = "Canal", nombre = "null", extra = "", valor = "" } = {}) =>
-        anon(`insert into cauces (tipo, nombre, puntos${extra}) values ('${tipo}', ${nombre}, '${typeof puntos === "string" ? puntos : JSON.stringify(puntos)}'${valor})`);
+    await t.test("canales: solo los dibuja la moderadora, y salen de una vez", async () => {
+      const sql = (puntos, { tipo = "Canal", nombre = "null", extra = "", valor = "" } = {}) =>
+        `insert into cauces (tipo, nombre, puntos${extra}) values ('${tipo}', ${nombre}, '${typeof puntos === "string" ? puntos : JSON.stringify(puntos)}'${valor})`;
       const linea = [[-1.557, -80.8133], [-1.559, -80.8124]], publicados = () => anon("select tipo, nombre, puntos from cauces");
-      await dibujar(linea, { nombre: "'Canal de prueba'" });
-      assert.deepEqual(await publicados(), []);
-      await falla(dibujar(linea, { extra: ", estado", valor: ", 'aprobado'" }), "42501");
-      await falla(dibujar(linea, { extra: ", creado", valor: ", now()" }), "42501");
+      await falla(anon(sql(linea)), "42501");
+      await falla(vecino(sql(linea)), "42501");         // con sesión, pero no es moderador
+      await moderadora(sql(linea, { nombre: "'Canal de prueba'" }));
+      assert.deepEqual(await publicados(), [{ tipo: "Canal", nombre: "Canal de prueba", puntos: linea }]);
+      await falla(moderadora(sql(linea, { extra: ", creado", valor: ", now()" })), "42501");
       await falla(anon("select creado from cauces"), "42501");
-      await falla(anon("update cauces set estado = 'aprobado'"), "42501");
+      await falla(anon("update cauces set estado = 'rechazado'"), "42501");
       await falla(anon("delete from cauces"), "42501");
       const [c] = await moderadora("select id, estado, creado from cauces");
-      assert.equal(c.estado, "pendiente");
-      await vecino(`update cauces set estado = 'aprobado' where id = '${c.id}'`);         // con sesión, pero no es moderador
-      assert.deepEqual(await publicados(), []);
+      assert.equal(c.estado, "aprobado");
+      await vecino(`update cauces set estado = 'rechazado' where id = '${c.id}'`);
+      assert.equal((await publicados()).length, 1);
       await falla(moderadora(`update cauces set puntos = '[[-1.5,-80.8],[-1.6,-80.8]]' where id = '${c.id}'`), "42501");
-      await moderadora(`update cauces set estado = 'aprobado' where id = '${c.id}'`);
-      assert.deepEqual(await publicados(), [{ tipo: "Canal", nombre: "Canal de prueba", puntos: linea }]);
       await moderadora(`update cauces set estado = 'rechazado' where id = '${c.id}'`);
       assert.deepEqual(await publicados(), []);
+      await moderadora(`update cauces set estado = 'aprobado' where id = '${c.id}'`);
+      assert.equal((await publicados()).length, 1);
       // Enviarlo otra vez (se cortó la señal y se volvió a intentar) no lo duplica
-      await falla(dibujar(linea, { extra: ", id", valor: `, '${c.id}'` }), "23505");
+      await falla(moderadora(sql(linea, { extra: ", id", valor: `, '${c.id}'` })), "23505");
+
+      // Se rechazan los dibujos mal hechos
+      const [p, q] = linea, muchos = (n) => Array.from({ length: n }, (_, i) => [-1.55 - i / 10000, -80.81]);
+      for (const malo of [[], [p], [p, [-2.2, -79.9]], [p, [-1.559]], [p, [...q, 3]], [p, ["-1.559", "-80.8124"]], [p, null], [p, { lat: 1 }], [p, "x"], muchos(101),
+        { a: 1 }, "null", "5", '"texto"', `[[-1.557,-80.8133],[-1.559,-80.81240${"0".repeat(5000)}1]]`]) await falla(moderadora(sql(malo)), "23514");
+      await falla(moderadora(sql(linea, { tipo: "Fiesta" })), "23514");
+      await falla(moderadora(sql(linea, { nombre: "'x'" })), "23514");
+      await falla(moderadora(sql(linea, { nombre: `'${"x".repeat(81)}'` })), "23514");
+      await moderadora(sql(muchos(100), { tipo: "Río" }));
     });
 
-    await t.test("canales: se rechazan los dibujos mal hechos, y hay un máximo de 10 por minuto", async () => {
-      await bd.exec("delete from public.cauces");
-      const dibujar = (puntos, tipo = "Canal", nombre = "null") => anon(`insert into cauces (tipo, nombre, puntos) values ('${tipo}', ${nombre}, '${typeof puntos === "string" ? puntos : JSON.stringify(puntos)}')`);
-      const p = [-1.557, -80.8133], q = [-1.559, -80.8124], muchos = (n) => Array.from({ length: n }, (_, i) => [-1.55 - i / 10000, -80.81]);
-      for (const malo of [[], [p], [p, [-2.2, -79.9]], [p, [-1.559]], [p, [...q, 3]], [p, ["-1.559", "-80.8124"]], [p, null], [p, { lat: 1 }], [p, "x"], muchos(101),
-        { a: 1 }, "null", "5", '"texto"', `[[-1.557,-80.8133],[-1.559,-80.81240${"0".repeat(5000)}1]]`]) await falla(dibujar(malo), "23514");
-      await falla(dibujar([p, q], "Fiesta"), "23514");
-      await falla(dibujar([p, q], "Canal", "'x'"), "23514");
-      await falla(dibujar([p, q], "Canal", `'${"x".repeat(81)}'`), "23514");
-      await dibujar(muchos(100), "Río");
-      for (let i = 0; i < 9; i++) await dibujar([p, q], "Quebrada");
-      await falla(dibujar([p, q]), "PT429");
+    await t.test("copia del pronóstico: todos la leen, solo el script la escribe", async () => {
+      await servicio("insert into pronostico (clave, datos) values ('mar', '{\"hourly\": {}}')");
+      assert.deepEqual(await anon("select clave, datos from pronostico"), [{ clave: "mar", datos: { hourly: {} } }]);
+      for (const quien of [anon, moderadora]) {
+        await falla(quien("insert into pronostico (clave, datos) values ('clima', '{}')"), "42501");
+        await falla(quien("update pronostico set datos = '{}'"), "42501");
+        await falla(quien("delete from pronostico"), "42501");
+      }
+    });
+
+    await t.test("al activar la emergencia se pide una revisión de alertas en el momento", async () => {
+      const cambiar = (activa) => moderadora(`update emergencia set activa = ${activa} where id = 1`);
+      // Sin la llave, o si algo falla, la emergencia se activa igual
+      await cambiar(true); await cambiar(false);
+      await bd.exec(`create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
+        create schema net; create table net.pedidos (url text, body jsonb, headers jsonb);
+        create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer) returns bigint language sql as $$ insert into net.pedidos values ($1, $2, $3) returning 1::bigint $$;`);
+      const pedidos = async () => (await bd.query("select * from net.pedidos")).rows;
+      await cambiar(true); await cambiar(false);
+      assert.deepEqual(await pedidos(), []);
+      await bd.exec("insert into vault.decrypted_secrets values ('github_alertas', ' llave-de-prueba ')");
+      await cambiar(true);
+      await moderadora("update emergencia set titulo = 'Otro título' where id = 1");       // cambiar el texto no avisa otra vez
+      await cambiar(false);
+      const [p, ...mas] = await pedidos();
+      assert.equal(mas.length, 0);
+      assert.match(p.url, /^https:\/\/api\.github\.com\/repos\/puertolopezaldia\/puertolopezaldia\.github\.io\/actions\/workflows\/alertas\.yml\/dispatches$/);
+      assert.deepEqual(p.body, { ref: "main" });
+      assert.equal(p.headers.Authorization, "Bearer llave-de-prueba");
+      await bd.exec("drop schema net cascade");                                             // Supabase sin esa pieza: tampoco estorba
+      await cambiar(true); await cambiar(false);
+      await falla(anon("select privado.pedir_revision()"), "42501");
+      await bd.exec("drop schema vault cascade; update public.emergencia set titulo = '', mensaje = ''");
     });
 
     await t.test("emergencia: todos la ven, solo la moderadora la cambia", async () => {
@@ -272,8 +346,8 @@ for (const automaticos of [false, true]) {
     });
 
     await t.test("ninguna tabla quedó sin candado", async () => {
-      const { rows } = await bd.query("select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'");
-      assert.equal(rows.length, 8);
+      const { rows } = await bd.query("select relname, relrowsecurity from pg_class where relnamespace in ('public'::regnamespace, 'privado'::regnamespace) and relkind = 'r'");
+      assert.equal(rows.length, 11);
       for (const r of rows) assert.equal(r.relrowsecurity, true, r.relname);
       const [vista] = (await bd.query("select reloptions from pg_class where relname = 'reportes_visibles'")).rows;
       assert.deepEqual(vista.reloptions, ["security_invoker=true"]);

@@ -104,7 +104,7 @@ test("Resuelto y Reabrir envían el cambio correcto, y la página pública lo re
   const publica = await context.newPage();
   await publica.clock.setFixedTime(new Date(AHORA));
   await publica.goto("./");
-  await expect(publica.locator("#reportes-lista")).toHaveText("No hay calles reportadas en los últimos 7 días.");
+  await expect(publica.locator("#reportes-lista")).toContainText("No hay calles reportadas en los últimos 7 días.");
 
   await toque(page, "Cerrados (1)");
   await toque(tarjeta(page, "Calle de prueba uno"), "Reabrir");
@@ -193,48 +193,6 @@ test("Aprobar, Rechazar y Quitar negocios", async ({ page, context, abrir, supab
   await toque(negocio("Hostal de prueba"), "Quitar del directorio");
   await toque(negocio("Hostal de prueba"), "¿Quitar? Toca otra vez");
   await expect(page.locator("#lista-negocios")).toHaveText("Todavía no hay negocios publicados desde el panel.");
-});
-
-test("Canales: se revisan en el mapa, se aprueban, se rechazan y se quitan", async ({ page, context, abrir, supabase }) => {
-  const sembrar = (tipo, nombre, puntos) => supabase.bd.query("insert into public.cauces (tipo, nombre, puntos, creado) values ($1, $2, $3, now() - interval '2 hours')", [tipo, nombre, JSON.stringify(puntos)]);
-  await sembrar("Canal", "Canal del barrio de prueba", [[-1.5571, -80.8133], [-1.559, -80.8124], [-1.561, -80.8099]]);
-  await sembrar("Quebrada", null, [[-1.565, -80.81], [-1.566, -80.811]]);
-  await entrar(abrir, supabase);
-  await expect(page.locator("#cuenta-canales")).toHaveText("2");
-  await page.locator('[data-vista="canales"]').click();
-  await expect(page.getByRole("heading", { name: "Canales", level: 1 })).toBeVisible();
-  const canal = (texto) => page.locator("#lista-canales .negocio", { hasText: texto });
-  await expect(canal("Canal del barrio de prueba")).toContainText("Canal, 590 metros");
-  await expect(canal("Canal del barrio de prueba")).toContainText("Dibujado hace 2 h.");
-  await expect(canal("Quebrada sin nombre")).toBeVisible();
-
-  // El enlace muestra el dibujo en la página, encima de todo, aunque todavía no esté aprobado
-  const enlace = "./?linea=-1.5571,-80.8133;-1.559,-80.8124;-1.561,-80.8099#mapa";
-  await expect(canal("Canal del barrio de prueba").getByRole("link", { name: "Ver en el mapa" })).toHaveAttribute("href", enlace);
-  const publica = await context.newPage();
-  await publica.clock.setFixedTime(new Date(AHORA));
-  await publica.goto(enlace);
-  await expect(publica.locator("#nota-rios")).toHaveText("5 tramos de ríos y quebradas en el mapa.");
-  await expect(publica.locator(".rotulo")).toHaveText("Dibujo por revisar");
-  await expect(publica.locator("#guia")).toBeHidden();
-  const dentro = await publica.evaluate(() => { const l = document.querySelector("path.por-revisar").getBoundingClientRect(), m = document.querySelector("#lienzo").getBoundingClientRect(); return l.width > 50 && l.left > m.left && l.right < m.right && l.top > m.top && l.bottom < m.bottom; });
-  expect(dentro).toBe(true);
-
-  await toque(canal("Canal del barrio de prueba"), "Aprobar");
-  await expect(page.locator("#globo")).toHaveText("Ya está en el mapa: Canal del barrio de prueba");
-  await toque(canal("Quebrada sin nombre"), "Rechazar");
-  await expect(page.locator("#lista-canales")).toHaveText("No hay canales por aprobar.");
-  await expect(page.locator("#cuenta-canales")).toHaveText("0");
-  expect(cambios(supabase)).toEqual([["PATCH", "cauces", { estado: "aprobado" }], ["PATCH", "cauces", { estado: "rechazado" }]]);
-  await publica.goto("./");
-  await expect(publica.locator("#nota-rios")).toHaveText("5 tramos de ríos y quebradas en el mapa. Además, 1 que dibujaron los vecinos.");
-  await expect(publica.locator("path.cauce-vecinos")).toHaveCount(1);
-
-  await toque(page, "Publicados (1)");
-  await toque(canal("Canal del barrio de prueba"), "Quitar del mapa");
-  await toque(canal("Canal del barrio de prueba"), "¿Quitar? Toca otra vez");
-  await expect(page.locator("#lista-canales")).toHaveText("Todavía no hay canales dibujados por los vecinos en el mapa.");
-  await publica.goto("./?otra"); await expect(publica.locator("#nota-rios")).toHaveText("5 tramos de ríos y quebradas en el mapa.");
 });
 
 test("Activar y desactivar la emergencia envían el cambio correcto", async ({ page, context, abrir, supabase }) => {
@@ -401,7 +359,7 @@ test("panel: contraste, botones de 44 px y 360 px de ancho, de día y de noche",
   await revisar("reportes abiertos");
   await toque(page, "Cerrados (1)"); await revisar("reportes cerrados");
   await page.locator('[data-vista="negocios"]').click(); await revisar("negocios");
-  await page.locator('[data-vista="canales"]').click(); await expect(page.locator("#lista-canales .negocio")).toHaveCount(1); await revisar("canales");
+  await page.locator('[data-vista="canales"]').click(); await expect(page.locator("#lista-canales .negocio")).toHaveCount(1); await expect(page.locator("#mapa-canal .leaflet-control-zoom")).toBeVisible(); await page.locator("#mapa-canal").click({ position: { x: 150, y: 150 } }); await expect(page.locator("#canal-botones")).toBeVisible(); await revisar("canales");
   await page.locator('[data-vista="emergencia"]').click(); await expect(page.locator("#emergencia-estado")).toContainText("ACTIVA"); await revisar("emergencia");
   await toque(page, "Cerrar sesión"); await expect(page.locator("#entrada")).toBeVisible(); await revisar("entrada");
 });

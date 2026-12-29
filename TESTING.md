@@ -1,6 +1,6 @@
 # Qué se probó y qué falta
 
-Revisión del 24 de diciembre de 2026.
+Revisión del 29 de diciembre de 2026.
 
 **En corto:** todos los criterios pasan con datos de prueba, también después del cambio de diseño. La página ya está publicada en [puertolopezaldia.github.io](https://puertolopezaldia.github.io/) y conectada a Supabase. Con servicios reales, en una computadora, se probaron el clima, el mar, los ríos, el mapa, los reportes con foto, los votos, la entrada al panel y las alertas. **Falta probar con cuentas y celulares de verdad:** las alertas automáticas, Telegram, un Android y un iPhone. [Aquí está cómo hacerlo](#lo-que-falta-probar-con-datos-reales).
 
@@ -28,7 +28,7 @@ Revisión del 24 de diciembre de 2026.
 |---|---|---|---|
 | Los indicadores muestran nivel y dato correctos | Sí | Con olas de 2,3 m dice «Precaución». Con 58 mm de lluvia dice «Peligro» | Comparar los niveles con lo que ven los pescadores |
 | Los gráficos de olas y lluvia tienen 72 barras y la línea de peligro | Sí | Se cuentan las barras y se mide dónde quedan la línea, los días y la hora actual | Nada: en vivo también salen 72 |
-| Los ríos se dibujan y la nota dice cuántos tramos hay | Sí | Con 5 tramos simulados, y también cuando OpenStreetMap no responde | En vivo salen 27. Revisar con los vecinos si falta alguna quebrada, y dibujarla |
+| Los ríos se dibujan y la nota dice cuántos tramos hay | Sí | Con 5 tramos simulados. Salen de `rios.json`, no de Overpass, y si no llegan la página lo dice y los pide otra vez | En vivo salen 27. Revisar con los vecinos si falta alguna quebrada, y dibujarla en el panel |
 | Sin internet dice «sin conexión, datos de las HH:MM» | Sí | Se guardan datos, se corta la red y se recarga la página | Probar en una zona sin señal |
 | Sin desplazamiento horizontal a 360 px de ancho | Sí | Se mide en la página, el panel y la presentación | Verlo en un celular chico |
 
@@ -93,15 +93,25 @@ Nació de un problema real: quien abrió la página por primera vez creyó que s
 
 ### Dibujar un canal que falta
 
-OpenStreetMap no tiene todos los canales ni todas las quebradas. Ahora cualquiera los dibuja en la misma página.
+OpenStreetMap no tiene todos los canales ni todas las quebradas. Los agregan solo los moderadores, en el panel.
 
 | Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
 |---|---|---|---|
-| Se dibuja tocando el mapa, punto por punto | Sí | Con el dedo, con la ubicación del celular, solo con el teclado y en navegadores viejos. Mientras se dibuja, los ríos y los reportes no responden al toque | **Dibujar un canal de verdad con alguien que lo conozca** |
-| Solo se publica cuando un moderador lo aprueba | Sí | Antes de aprobarlo lo ve únicamente quien lo dibujó. La base tampoco deja que alguien se lo apruebe solo | Aprobar uno en el Supabase real |
-| El moderador lo ve en el mapa antes de decidir | Sí | Desde el panel se abre la página con el dibujo en color coral. Se aprueba, se rechaza y se quita | Lo mismo |
-| Un dibujo a medias no se pierde | Sí | Al cerrar, al recargar y si se corta la señal al enviarlo. Al intentar otra vez no se duplica. «Borrar todo» pregunta antes | En una zona con poca señal |
+| En la página pública nadie puede dibujar | Sí | No hay ningún botón. Tampoco se puede hablándole directo a la base: rechaza a los vecinos y a quien entró con su correo sin ser moderador | Nada |
+| Un moderador dibuja tocando el mapa, y sale de una vez para todos | Sí | Con el dedo, con la ubicación del celular y solo con el teclado | **Dibujar uno de verdad con alguien que lo conozca** |
+| Se puede quitar y volver a poner | Sí | La página pública cambia igual. Quitar pide un segundo toque | Lo mismo |
+| Un dibujo a medias no se pierde | Sí | Al recargar y si se corta la señal al publicarlo. Al intentar otra vez no se duplica | En una zona con poca señal |
 | No entran dibujos mal hechos | Sí | Fuera de la zona, de un solo punto, muy cortos o con más de 100 puntos | Nada |
+
+### Que aguante a mucha gente
+
+| Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
+|---|---|---|---|
+| Si Open-Meteo no responde, hay pronóstico | Sí | Sale la copia que dejan las alertas en la base. Si esa copia también es vieja, la página dice de qué hora es | Verlo un día que Open-Meteo falle |
+| Los ríos y el mapa no dependen de un servicio que rechaza a la gente | Sí | Los ríos salen de la misma página. Si unpkg no responde, el programa del mapa sale de nuestra copia | Nada |
+| La página no pide de más | Sí | Al volver a ella a los 2, 6, 17 y 31 minutos: cada vez pide solo lo que ya está viejo | Mirar el consumo en Supabase la primera semana |
+| Una sola persona no puede llenar el mapa ni esconder una calle | Sí | Desde una misma conexión, el reporte número 13 en diez minutos y el tercer «Ya está bien» se rechazan. Otra conexión sí puede | Nada |
+| Al activar la emergencia se pide la revisión de alertas en el momento | Sí | Se revisa el pedido que hace la base | Activar una emergencia de prueba con la llave del paso 4.4 puesta |
 
 ---
 
@@ -112,10 +122,10 @@ Se ejecutó dos veces seguidas, sin errores, en un PostgreSQL 19 con los mismos 
 | Parte | Qué se comprobó |
 |---|---|
 | Tablas | Rechazan puntos fuera de la zona, textos muy largos, tipos inventados y fotos con el nombre de otro reporte |
-| Permisos por columna | Nadie de afuera puede cambiar el estado, la fecha ni marcar algo como falso, ni aprobar su propio negocio o su propio canal |
-| Políticas por fila | Las 8 tablas tienen candado. Los celulares suscritos no los puede leer nadie de afuera |
+| Permisos por columna | Nadie de afuera puede cambiar el estado, la fecha ni marcar algo como falso, ni aprobar su propio negocio, ni dibujar un canal |
+| Políticas por fila | Las 11 tablas tienen candado: las 9 de la página y 2 internas, que ni siquiera se ven desde internet. Los celulares suscritos no los puede leer nadie de afuera |
 | Vista `reportes_visibles` | Respeta los candados de quien mira. Oculta un reporte cuando «ya está bien» gana por 3 votos, y los de más de 7 días |
-| Freno contra el abuso | Por minuto y entre todos: 30 reportes, 200 votos, 100 celulares, 10 negocios y 10 canales |
+| Freno contra el abuso | Por minuto y entre todos: 30 reportes, 600 votos, 300 celulares y 10 negocios. También por conexión, en diez minutos y en un día. No se guarda la dirección de nadie: solo una huella que no se puede deshacer y que se borra al día siguiente |
 | Carpeta `fotos` | Pública, 512 000 bytes, solo JPEG. Solo se sube la foto de un reporte ya enviado, y solo los moderadores borran |
 
 El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real rechazó un PNG, un archivo de 600 KB y una foto sin reporte.
@@ -197,6 +207,9 @@ Quedan anotados porque cada uno podía hacer daño sin que nadie lo notara:
 - Al tocar una calle junto a una quebrada solo salía el nombre de la quebrada. Ahora ahí mismo se puede reportar.
 - Al tocar un reporte de la lista, a veces su ventana quedaba cortada por el borde del mapa.
 - En Firefox y en Safari, preparar el mar de la portada trababa la página hasta 2 segundos al abrir. Ahora se prepara aparte.
+- Con unas seis personas entrando a la vez desde la misma conexión, el servicio gratis de los ríos (Overpass) respondía con errores. Ahora los ríos vienen con la página.
+- GitHub se saltaba casi todas las revisiones de alertas: de 48 al día hacía unas 5, con pausas de hasta 11 horas. Ahora también las puede pedir Supabase.
+- En una pantalla mediana, las tarjetas del mar y de la lluvia salían cortadas. En el celular, el botón de reportar tapaba textos y hasta «Llamar al 911».
 - Con un sol fuerte, la portada mostraba lluvia. El pronóstico decía «garúa», algo que repite en la mitad de las horas, y la página no miraba nada más. Ahora también mira cuánto sol llega al suelo y cuántas nubes hay. Los niveles no cambian: salen de los milímetros de 24 horas.
 
 ## Cómo repetir las pruebas

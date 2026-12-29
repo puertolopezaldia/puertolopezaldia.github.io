@@ -27,7 +27,7 @@ const NOMBRES = {
   "13-servicios": "Servicios", "14-directorio": "Directorio", "15-turismo": "Para visitar", "16-pie": "Pie de página",
   "17-panel-entrada": "Panel: entrada", "18-panel-reportes": "Panel: reportes", "19-panel-negocios": "Panel: negocios",
   "20-panel-emergencia": "Panel: modo emergencia", "21-presentacion": "Presentación (landing.html)",
-  "22-dibujar-canal": "Dibujar un canal que falta", "23-panel-canales": "Panel: canales"
+  "22-panel-canales": "Panel: dibujar un canal"
 };
 
 // Enciende el servidor local, si no estaba encendido
@@ -131,13 +131,6 @@ async function tomarModo(navegador, modo, opciones) {
   await page.locator("#vista-previa").waitFor();
   await guardar("08-foto");
 
-  // Dibujar un canal
-  await abrir();
-  await page.locator("#dibujar-canal").click();
-  await page.waitForTimeout(600);
-  const lienzo = await page.locator("#lienzo").boundingBox();
-  for (const [x, y] of [[.4, .3], [.46, .42], [.55, .5], [.62, .62]]) await page.locator("#lienzo").click({ position: { x: lienzo.width * x, y: lienzo.height * y } });
-  await guardar("22-dibujar-canal");
   await bd.exec(`insert into public.cauces (tipo, nombre, puntos) values ('Canal', 'Canal de prueba', '[[-1.5577,-80.8127],[-1.5593,-80.8121],[-1.5609,-80.8104]]')`);
 
   // La emergencia
@@ -159,7 +152,11 @@ async function tomarModo(navegador, modo, opciones) {
   await page.locator('[data-vista="negocios"]').click();
   await guardar("19-panel-negocios");
   await page.locator('[data-vista="canales"]').click();
-  await guardar("23-panel-canales");
+  await page.waitForTimeout(600);
+  const lienzo = await page.locator("#mapa-canal").boundingBox();
+  for (const [x, y] of [[.35, .3], [.42, .42], [.55, .5], [.62, .62]]) await page.locator("#mapa-canal").click({ position: { x: lienzo.width * x, y: lienzo.height * y } });
+  await page.locator(".opcion", { hasText: "Quebrada" }).click();
+  await guardar("22-panel-canales", "#panel");
   await page.locator('[data-vista="emergencia"]').click();
   await page.locator("#emergencia-titulo").fill("Emergencia de prueba");
   await page.locator("#emergencia-mensaje").fill("Este es un mensaje de prueba.");
