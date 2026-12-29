@@ -6,11 +6,11 @@ Revisión del 29 de diciembre de 2026.
 
 | Qué se probó | Pruebas | Resultado |
 |---|---|---|
-| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 341 | Pasan todas |
-| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, el mar de la portada y los canales) | 128 | Pasan todas |
-| Lo mismo en Firefox (fases A, B, D, F y G, el mar de la portada y los canales) | 129 | Pasan todas |
-| La base de datos: `supabase.sql` en un PostgreSQL de verdad | 38 | Pasan todas |
-| El programa de alertas | 24 | Pasan todas |
+| La página, el panel y la presentación en Chromium, el motor de Chrome: en celular (390×844) y en computadora (1280×900) | 347 | Pasan todas |
+| Lo mismo en WebKit, el motor de los navegadores del iPhone (fases A, B, D, F y G, el mar de la portada, los canales y el aguante) | 131 | Pasan todas |
+| Lo mismo en Firefox (fases A, B, D, F y G, el mar de la portada, los canales y el aguante) | 132 | Pasan todas |
+| La base de datos: `supabase.sql` en un PostgreSQL de verdad | 42 | Pasan todas |
+| El programa de alertas | 25 | Pasan todas |
 
 **Cómo funcionan.** Ninguna prueba sale a internet: las respuestas de los servicios están simuladas con datos parecidos a los reales, en `pruebas/datos/`. Una prueba falla si aparece un error en la consola o si la página pide algo a un sitio no previsto. El Supabase simulado ejecuta el `supabase.sql` de este proyecto, con todos sus candados: lo que la base no permite, falla igual que en la vida real. Las claves de `js/config.js` no se usan nunca en las pruebas: así ninguna toca la base de verdad.
 
@@ -71,7 +71,7 @@ Revisión del 29 de diciembre de 2026.
 | Criterio | ¿Pasó? | Cómo se probó | Qué falta con datos reales |
 |---|---|---|---|
 | `supabase.sql` revisado línea por línea | Sí | Leído completo y además ejecutado: ver [la sección siguiente](#supabasesql-parte-por-parte) | Nada: ya se ejecutó en el Supabase real |
-| Capturas de cada sección en celular, escritorio y oscuro | Sí | 63 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
+| Capturas de cada sección en celular, escritorio y oscuro | Sí | 66 capturas: [verlas todas](pruebas/capturas/README.md) | Nada |
 | README.md y TESTING.md completos | Sí | Se revisaron los enlaces, los archivos que nombran y que los ejemplos estén bien escritos | Que alguien sin experiencia siga la guía y diga dónde se trabó |
 
 ### Fase G: el diseño nuevo
@@ -141,7 +141,7 @@ El peso y el tipo de las fotos los aplica el propio Supabase. El proyecto real r
 - **Abuso:** campo trampa, espera de 60 segundos, claves secretas pegadas donde no van y código escrito en los formularios.
 - **Hora:** siempre la de Ecuador, aunque el celular esté en otro país.
 - **Alertas:** borra los celulares que ya no existen, envía en lotes de 50, insiste si el servicio está ocupado y no da por avisado lo que no pudo enviar.
-- **Peso:** la primera carga son 163 KB comprimidos. El límite era 250.
+- **Peso:** la primera carga son 195 KB comprimidos, contando los ríos y los nombres de las calles. El límite era 250.
 - **Velocidad:** en un celular cuatro veces más lento que esta computadora, y sin contar la señal, los niveles salen en 0,9 segundos y el mapa en 1,3.
 - **Accesibilidad:** contraste AA de día y de noche, botones de 44 px, etiquetas en todos los campos y títulos en orden. Sobre la portada, que cambia con la hora, el contraste se midió punto por punto en 14 casos: noche, amanecer, mediodía, atardecer y lluvia.
 
